@@ -231,6 +231,9 @@ Use the [WordPress.org support forum](https://wordpress.org/support/plugin/tour-
 
 
 == Changelog ==
+= 2.3.16 =
+* Security: Enforce `ttbm_places` publish capability (`publish_posts`, saving as `pending` otherwise) and attachment read/image checks in `ttbm_new_place_save`, and remove `nopriv` hooks from admin place popup actions. Thanks to Raphael P. Cigana for reporting this issue.
+
 = 2.3.15 – 19 November 2026 =
 * Fix: Bind bookings to order lines and gate direct add-to-cart.
 

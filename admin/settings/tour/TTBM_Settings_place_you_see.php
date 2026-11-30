@@ -8,14 +8,17 @@
 				add_action('ttbm_location_tab_bottom', [$this, 'render_location_card'], 10, 1);
 				//*********add new Place***************//
 				add_action('wp_ajax_load_ttbm_place_you_see_form', [$this, 'load_ttbm_place_you_see_form']);
-				add_action('wp_ajax_nopriv_load_ttbm_place_you_see_form', [$this, 'load_ttbm_place_you_see_form']);
 				add_action('wp_ajax_ttbm_reload_place_you_see_list', [$this, 'ttbm_reload_place_you_see_list']);
-				add_action('wp_ajax_nopriv_ttbm_reload_place_you_see_list', [$this, 'ttbm_reload_place_you_see_list']);
 				add_action('wp_ajax_ttbm_reload_place_dropdown_options', [$this, 'ttbm_reload_place_dropdown_options']);
-				add_action('wp_ajax_nopriv_ttbm_reload_place_dropdown_options', [$this, 'ttbm_reload_place_dropdown_options']);
 				add_action('wp_ajax_ttbm_new_place_save', [$this, 'ttbm_new_place_save']);
-				add_action('wp_ajax_nopriv_ttbm_new_place_save', [$this, 'ttbm_new_place_save']);
 				/******************************/
+			}
+			private function get_place_cap($cap_key, $fallback) {
+				$place_type = get_post_type_object('ttbm_places');
+				if ($place_type && isset($place_type->cap->$cap_key)) {
+					return $place_type->cap->$cap_key;
+				}
+				return $fallback;
 			}
 			private function current_user_can_edit_tour($tour_id) {
 				return $tour_id > 0 && current_user_can('edit_post', $tour_id);
@@ -146,7 +149,8 @@
 				<?php
 			}
 			public function load_ttbm_place_you_see_form() {
-				if (!current_user_can('edit_posts')) {
+				$create_cap = $this->get_place_cap('create_posts', $this->get_place_cap('edit_posts', 'edit_posts'));
+				if (!current_user_can($create_cap)) {
 					wp_die(esc_html__('You do not have permission to access this form.', 'tour-booking-manager'), '', ['response' => 403]);
 				}
 				wp_nonce_field('ttbm_add_new_place_popup', 'ttbm_add_new_place_popup');
@@ -185,13 +189,14 @@
 					</div>
 				</div>
 				<?php
-				die();
+				wp_die();
 			}
 			public function ttbm_new_place_save() {
 				if (!isset($_POST['_wp_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_wp_nonce'])), 'ttbm_add_new_place_popup')) {
 					wp_send_json_error(['message' => esc_html__('Security check failed. Please close and reopen the popup.', 'tour-booking-manager')]);
 				}
-				if (!current_user_can('edit_posts')) {
+				$create_cap = $this->get_place_cap('create_posts', $this->get_place_cap('edit_posts', 'edit_posts'));
+				if (!current_user_can($create_cap)) {
 					wp_send_json_error(['message' => esc_html__('You do not have permission to create places.', 'tour-booking-manager')], 403);
 				}
 				$name        = isset($_POST['name']) ? sanitize_text_field(wp_unslash($_POST['name'])) : '';
@@ -200,11 +205,20 @@
 				if ($name === '' || $image <= 0) {
 					wp_send_json_error(['message' => esc_html__('Place name and image are required.', 'tour-booking-manager')]);
 				}
-				$post_id = wp_insert_post(
+				$attachment = get_post($image);
+				if (!$attachment || 'attachment' !== $attachment->post_type || 'trash' === $attachment->post_status || !wp_attachment_is_image($image)) {
+					wp_send_json_error(['message' => esc_html__('Please select a valid image attachment.', 'tour-booking-manager')], 400);
+				}
+				if (!current_user_can('read_post', $image)) {
+					wp_send_json_error(['message' => esc_html__('You do not have permission to use this image.', 'tour-booking-manager')], 403);
+				}
+				$publish_cap = $this->get_place_cap('publish_posts', 'publish_posts');
+				$post_status = current_user_can($publish_cap) ? 'publish' : 'pending';
+				$post_id     = wp_insert_post(
 					[
 						'post_title'   => $name,
 						'post_content' => $description,
-						'post_status'  => 'publish',
+						'post_status'  => $post_status,
 						'post_type'    => 'ttbm_places',
 					],
 					true
@@ -215,8 +229,9 @@
 				set_post_thumbnail($post_id, $image);
 				wp_send_json_success(
 					[
-						'post_id' => $post_id,
-						'name'    => $name,
+						'post_id'     => $post_id,
+						'name'        => $name,
+						'post_status' => $post_status,
 					]
 				);
 			}
@@ -240,7 +255,8 @@
 				if (!isset($_POST['nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'ttbm_admin_nonce')) {
 					wp_send_json_error(['message' => 'Invalid nonce']);
 				}
-				if (!current_user_can('edit_posts')) {
+				$edit_cap = $this->get_place_cap('edit_posts', 'edit_posts');
+				if (!current_user_can($edit_cap)) {
 					wp_send_json_error(['message' => esc_html__('You do not have permission to access places.', 'tour-booking-manager')], 403);
 				}
 				$all_places = TTBM_Global_Function::query_post_type('ttbm_places');

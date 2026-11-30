@@ -5,7 +5,7 @@ Tags: tour booking, travel agency, travel booking, tour operator, hotel booking
 Requires at least: 4.4.0
 Tested up to: 7.0
 Requires PHP: 7.0
-Stable tag: 2.3.15
+Stable tag: 2.3.17
 License: GPL v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -231,6 +231,10 @@ Use the [WordPress.org support forum](https://wordpress.org/support/plugin/tour-
 
 
 == Changelog ==
+= 2.3.17 =
+* Fix: Give the AppNeck SDK instance its own variable name.
+* Fix: Enforce publish capability and attachment checks on place creation.
+
 = 2.3.16 =
 * Security: Enforce `ttbm_places` publish capability (`publish_posts`, saving as `pending` otherwise) and attachment read/image checks in `ttbm_new_place_save`, and remove `nopriv` hooks from admin place popup actions. Thanks to Raphael P. Cigana for reporting this issue.
 

@@ -2957,6 +2957,7 @@
 				}
 				$args = array(
 					'post_type' => 'ttbm_tour', // Change to your post type if needed
+					'post_status' => 'publish',
 					'posts_per_page' => -1,
 					'fields' => 'ids', // Only return post IDs
 					'meta_query' => array(
@@ -2984,6 +2985,7 @@
 			public static function get_city_place_ids_with_post_ids($num_of_places = 0) {
 				$args = [
 					'post_type' => 'ttbm_tour',
+					'post_status' => 'publish',
 					'posts_per_page' => -1,
 					'meta_query' => [
 						[

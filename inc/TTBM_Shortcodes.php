@@ -680,6 +680,7 @@
 
                 $args = array(
                     'post_type'      => 'ttbm_hotel_booking', // Replace with your CPT
+                    'post_status'    => 'publish',
                     'posts_per_page' => -1,
                     'meta_query'     => array(
                         'relation' => 'AND',

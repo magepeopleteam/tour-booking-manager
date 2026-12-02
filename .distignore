@@ -7,3 +7,4 @@ CLAUDE.md
 node_modules
 support/blocks/node_modules
 *.zip
+tests

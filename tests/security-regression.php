@@ -223,7 +223,12 @@ try {
 	add_filter('pre_wp_mail', '__return_true');
 	$ttbm_test_user('');
 	update_post_meta($tour_id, 'ttbm_ticket_type', array(array('ticket_type_name' => 'Adult', 'ticket_type_price' => 10, 'ticket_type_qty' => 100)));
-	$_POST = array('ticket_name' => array('Adult'), 'ticket_qty' => array('2'), 'ttbm_billing_name' => 'Fixture Guest', 'ttbm_billing_email' => 'fixture@example.invalid', 'ttbm_billing_phone' => '123', 'ttbm_start_date' => '2027-01-01', 'ttbm_payment_method' => 'offline');
+	// Bookings are checked against the tour's schedule: give the fixture one departure.
+	$ttbm_test_day = gmdate('Y-m-d', strtotime('+30 days'));
+	update_post_meta($tour_id, 'ttbm_travel_type', 'particular');
+	update_post_meta($tour_id, 'ttbm_particular_dates', array(array('ttbm_particular_start_date' => $ttbm_test_day, 'ttbm_particular_start_time' => '')));
+	TTBM_Function::flush_request_cache();
+	$_POST = array('ticket_name' => array('Adult'), 'ticket_qty' => array('2'), 'ttbm_billing_name' => 'Fixture Guest', 'ttbm_billing_email' => 'fixture@example.invalid', 'ttbm_billing_phone' => '123', 'ttbm_start_date' => $ttbm_test_day, 'ttbm_payment_method' => 'offline');
 	$process = new ReflectionMethod('TTBM_Custom_Checkout', 'process_booking');
 	$booking = $process->invoke($checkout, $tour_id);
 	$ttbm_test_assert(is_array($booking) && 'pending' === $booking['state'], 'Valid offline checkout failed.');
@@ -278,11 +283,11 @@ try {
 	$hotel_id = wp_insert_post(array('post_type' => 'ttbm_hotel', 'post_status' => 'publish', 'post_title' => 'Fixture hotel'));
 	update_post_meta($tour_id, 'ttbm_type', 'hotel');
 	update_post_meta($tour_id, 'ttbm_hotels', array($hotel_id));
-	update_post_meta($hotel_id, 'ttbm_room_details', array(array('ttbm_hotel_room_name' => 'Standard', 'ttbm_hotel_room_price' => 25)));
+	update_post_meta($hotel_id, 'ttbm_room_details', array(array('ttbm_hotel_room_name' => 'Standard', 'ttbm_hotel_room_price' => 25, 'ttbm_hotel_room_qty' => 5)));
 	$_POST['ticket_name'] = array('Standard');
 	$_POST['ttbm_tour_hotel_list'] = $hotel_id;
-	$_POST['ttbm_checkin_date'] = '2027-01-01';
-	$_POST['ttbm_checkout_date'] = '2027-01-04';
+	$_POST['ttbm_checkin_date'] = gmdate('Y-m-d', strtotime('+30 days'));
+	$_POST['ttbm_checkout_date'] = gmdate('Y-m-d', strtotime('+33 days'));
 	$_POST['ttbm_hotel_num_of_day'] = '0';
 	$hotel_booking = $process->invoke($checkout, $tour_id);
 	$ttbm_test_assert(is_array($hotel_booking), 'A valid hotel booking was blocked.');

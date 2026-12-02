@@ -63,6 +63,12 @@
 				if (!$date_info || !is_array($room_data_info)) {
 					return new WP_Error('invalid_booking_request', __('Invalid booking request.', 'tour-booking-manager'));
 				}
+				/* The date picker only offers future dates; a crafted or stale request
+				   must not book a stay that has already started. Checked here, at
+				   booking time, not when a paid order is processed later. */
+				if ($date_info['check_in'] < current_time('Y-m-d')) {
+					return new WP_Error('ttbm_past_check_in', __('The check-in date has already passed. Please choose new dates.', 'tour-booking-manager'));
+				}
 
 				$available_rooms = TTBM_Global_Function::ttbm_get_full_room_ticket_info($hotel_id, $date_info['check_in'], $date_info['check_out']);
 				$rooms_by_key = [];

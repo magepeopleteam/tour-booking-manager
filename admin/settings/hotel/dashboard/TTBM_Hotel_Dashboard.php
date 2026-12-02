@@ -304,11 +304,18 @@ if (!class_exists('TTBM_Hotel_Booking_Lists')) {
                     $paid_amount    = str_replace(',', '', $paid_amount);
                     $payment_method = get_post_meta(get_the_ID(), '_ttbm_hotel_booking_payment_method', true);
 
-                    $order = wc_get_order( $order_id );
-                    if ( $order ) {
-                        $billing_email   = $order->get_billing_email();
-                        $billing_phone   = $order->get_billing_phone();
-                        $billing_address = $order->get_formatted_billing_address();
+                    // Reset per row: a row without a WooCommerce order showed the previous row's customer.
+                    $billing_email = $billing_phone = $billing_address = '';
+                    if ( 'ttbm_custom_order' === get_post_type( $order_id ) ) {
+                        $billing_email = (string) get_post_meta( $order_id, '_ttbm_customer_email', true );
+                        $billing_phone = (string) get_post_meta( $order_id, '_ttbm_customer_phone', true );
+                    } else {
+                        $order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : false;
+                        if ( $order ) {
+                            $billing_email   = $order->get_billing_email();
+                            $billing_phone   = $order->get_billing_phone();
+                            $billing_address = $order->get_formatted_billing_address();
+                        }
                     }
                     ?>
                     <tr class="ttbm_total_booking_tr" id="<?php echo esc_attr( get_the_ID() )?>">

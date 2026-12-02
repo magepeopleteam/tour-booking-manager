@@ -13,6 +13,29 @@
 			public static function init() {
 				add_action('init', array(__CLASS__, 'register_cpt'));
 				add_action('init', array(__CLASS__, 'register_statuses'));
+				// Trashing or deleting an order is not a status change, so its
+				// booking rows kept holding their seats.
+				add_action('trashed_post', array(__CLASS__, 'release_order_bookings'));
+				add_action('before_delete_post', array(__CLASS__, 'release_order_bookings'));
+				add_action('untrashed_post', array(__CLASS__, 'restore_order_bookings'));
+				add_filter('wp_untrash_post_status', array(__CLASS__, 'untrash_post_status'), 10, 3);
+			}
+			public static function release_order_bookings($post_id) {
+				if ('ttbm_custom_order' === get_post_type($post_id) && class_exists('TTBM_Custom_Checkout')) {
+					TTBM_Custom_Checkout::propagate_status($post_id, 'trash');
+				}
+			}
+			public static function restore_order_bookings($post_id) {
+				if ('ttbm_custom_order' === get_post_type($post_id) && class_exists('TTBM_Custom_Checkout')) {
+					TTBM_Custom_Checkout::propagate_status($post_id, self::booking_status(get_post_status($post_id)));
+				}
+			}
+			/**
+			 * Restore a trashed order to the status it had. Core restores every
+			 * post as a draft, which no booking count or admin screen understands.
+			 */
+			public static function untrash_post_status($new_status, $post_id, $previous_status) {
+				return ('ttbm_custom_order' === get_post_type($post_id) && $previous_status) ? $previous_status : $new_status;
 			}
 			/**
 			 * Register the WooCommerce-equivalent order statuses so custom orders

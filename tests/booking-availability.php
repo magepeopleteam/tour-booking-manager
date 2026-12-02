@@ -45,6 +45,16 @@ try {
 		'ttbm_tour_type' => 'general',
 		'ttbm_travel_type' => 'repeated',
 		'ttbm_ticket_type' => array(array('ticket_type_name' => 'Adult', 'ticket_type_qty' => 1, 'ticket_type_price' => 20)),
+		// Bookings are checked against the schedule, so the departures used below must exist.
+		'ttbm_travel_repeated_start_date' => gmdate('Y-m-d', strtotime('+1 day')),
+		'ttbm_travel_repeated_end_date' => gmdate('Y-m-d', strtotime('+60 days')),
+		'ttbm_travel_repeated_after' => 1,
+		'mep_disable_ticket_time' => 'yes',
+		'mep_ticket_times_global' => array(
+			array('mep_ticket_time_name' => 'Midnight', 'mep_ticket_time' => '00:00'),
+			array('mep_ticket_time_name' => 'Morning', 'mep_ticket_time' => '10:00'),
+			array('mep_ticket_time_name' => 'Noon', 'mep_ticket_time' => '12:00'),
+		),
 	));
 	$booking = $make_post('ttbm_booking', array(
 		'ttbm_id' => $tour, 'ttbm_date' => $day . ' 10:00',

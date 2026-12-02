@@ -26,6 +26,69 @@
 				//*******************//
 				//*******************//
 				add_action('ttbm_wc_order_status_change', array($this, 'wc_order_status_change'), 10, 3);
+				/*
+				 * Trashing or deleting an order changes no order status, so the
+				 * booking rows kept holding their seats. The data store fires the
+				 * woocommerce_* hooks; the legacy order list trashes the post directly.
+				 */
+				add_action('woocommerce_trash_order', array($this, 'release_trashed_order'));
+				add_action('woocommerce_before_delete_order', array($this, 'release_trashed_order'));
+				add_action('woocommerce_untrash_order', array($this, 'restore_untrashed_order'));
+				add_action('trashed_post', array($this, 'release_trashed_order_post'));
+				add_action('before_delete_post', array($this, 'release_trashed_order_post'));
+				add_action('untrashed_post', array($this, 'restore_untrashed_order_post'));
+			}
+			/**
+			 * Set ttbm_order_status on every booking and extra-service row of an
+			 * order -- the value the seat and service counts read.
+			 */
+			public static function set_order_booking_status($order_id, $status): void {
+				$order_id = absint($order_id);
+				if (!$order_id || '' === (string) $status) {
+					return;
+				}
+				foreach (array('ttbm_booking', 'ttbm_service_booking') as $post_type) {
+					$booking_ids = get_posts(array(
+						'post_type' => $post_type,
+						'post_status' => 'any',
+						'posts_per_page' => -1,
+						'fields' => 'ids',
+						'no_found_rows' => true,
+						'meta_query' => array(
+							array(
+								'key' => 'ttbm_order_id',
+								'value' => $order_id,
+								'compare' => '=',
+							),
+						),
+					));
+					foreach ($booking_ids as $booking_id) {
+						update_post_meta($booking_id, 'ttbm_order_status', $status);
+					}
+				}
+				TTBM_Function::flush_booking_request_cache();
+			}
+			private static function is_wc_order_post($post_id): bool {
+				return function_exists('wc_get_order_types') && in_array(get_post_type($post_id), wc_get_order_types('order-count'), true);
+			}
+			public function release_trashed_order($order_id) {
+				self::set_order_booking_status($order_id, 'trash');
+			}
+			public function restore_untrashed_order($order_id) {
+				$order = wc_get_order($order_id);
+				if ($order) {
+					self::set_order_booking_status($order_id, $order->get_status());
+				}
+			}
+			public function release_trashed_order_post($post_id) {
+				if (self::is_wc_order_post($post_id)) {
+					$this->release_trashed_order($post_id);
+				}
+			}
+			public function restore_untrashed_order_post($post_id) {
+				if (self::is_wc_order_post($post_id)) {
+					$this->restore_untrashed_order($post_id);
+				}
 			}
 			private static function resolve_booking_tour_id($product_id) {
 				$product_id = absint($product_id);
@@ -109,6 +172,15 @@
 				if (is_wp_error($result)) {
 					wc_add_notice($result->get_error_message(), 'error');
 					return false;
+				}
+				// A hotel tour's tickets are rooms: hold them to the hotel's free rooms.
+				if ($hotel_id && 'hotel' === TTBM_Function::get_tour_type($tour_id)) {
+					$hotel_request = TTBM_Function::hotel_request_from_booking($hotel_info, $requested_tickets);
+					$result = $hotel_request ? TTBM_Function::validate_hotel_room_requests(array($hotel_request)) : true;
+					if (is_wp_error($result)) {
+						wc_add_notice($result->get_error_message(), 'error');
+						return false;
+					}
 				}
 				$service_names = isset($_POST['service_name']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['service_name'])) : array();
 				$service_qty = isset($_POST['service_qty']) ? array_map('absint', wp_unslash((array) $_POST['service_qty'])) : array();
@@ -258,10 +330,33 @@
 					return;
 				}
 				$requested = array();
+				$hotel_requests = array();
 				foreach (WC()->cart->get_cart() as $values) {
+					/* A hotel-only line has its own checks (TTBM_Hotel_Booking); it is
+					   collected here so it competes with tour + hotel lines for rooms. */
+					if (!empty($values['ttbm_hotel_booking']) && isset($values['ttbm_hotel_info']) && is_array($values['ttbm_hotel_info'])) {
+						$rooms = array();
+						foreach ((array) ($values['room_ordered_data_info'] ?? array()) as $room_key => $room) {
+							$name = is_array($room) && !empty($room['name']) && is_scalar($room['name']) ? (string) $room['name'] : (string) $room_key;
+							$rooms[$name] = ($rooms[$name] ?? 0) + (is_array($room) ? absint($room['quantity'] ?? 0) : 0);
+						}
+						$hotel_requests[] = array(
+							'hotel_id' => absint($values['ttbm_hotel_info']['hotel_id'] ?? 0),
+							'check_in' => (string) ($values['ttbm_hotel_info']['ttbm_checkin_date'] ?? ''),
+							'check_out' => (string) ($values['ttbm_hotel_info']['ttbm_checkout_date'] ?? ''),
+							'rooms' => $rooms,
+						);
+						continue;
+					}
 					$ttbm_id = TTBM_Function::post_id_multi_language($values['ttbm_id'] ?? 0);
 					if (get_post_type($ttbm_id) != TTBM_Function::get_cpt_name()) {
 						continue;
+					}
+					if ('hotel' === TTBM_Function::get_tour_type($ttbm_id)) {
+						$hotel_request = TTBM_Function::hotel_request_from_booking($values['ttbm_hotel_info'] ?? array(), $values['ttbm_ticket_info'] ?? array());
+						if ($hotel_request) {
+							$hotel_requests[] = $hotel_request;
+						}
 					}
 					foreach ((array) ($values['ttbm_ticket_info'] ?? array()) as $ticket) {
 						$ticket['ttbm_date'] = $ticket['ttbm_date'] ?? ($values['ttbm_date'] ?? '');
@@ -270,6 +365,12 @@
 				}
 				foreach ($requested as $ttbm_id => $tickets) {
 					$result = TTBM_Function::validate_ticket_availability($ttbm_id, $tickets);
+					if (is_wp_error($result)) {
+						wc_add_notice($result->get_error_message(), 'error');
+					}
+				}
+				if (!empty($hotel_requests)) {
+					$result = TTBM_Function::validate_hotel_room_requests($hotel_requests);
 					if (is_wp_error($result)) {
 						wc_add_notice($result->get_error_message(), 'error');
 					}
@@ -732,9 +833,13 @@
 
 //                        $key = str_replace(' ', '', $_ticket['ticket_name']);
                         $room_name_key = preg_replace('/[^A-Za-z0-9]/', '', $_ticket['ticket_name'] );
+                        // Non-Latin names reduce to "" and would overwrite each other.
+                        $room_name_key = $room_name_key !== '' ? $room_name_key : (string) $_ticket['ticket_name'];
                         $order_description[$room_name_key] = [
                             'quantity' => (int) $_ticket['ticket_qty'],
                             'price'    => (float) $_ticket['ticket_price'],
+                            // The key above is empty for non-Latin names; room counting matches on this.
+                            'name'     => (string) $_ticket['ticket_name'],
                         ];
 					}
 

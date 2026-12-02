@@ -81,6 +81,27 @@
 				}
 				wp_send_json_success(array('title' => $title));
 			}
+			/** Saved rooms of a hotel, keyed by room name. */
+			private static function stored_room_rows($rooms): array {
+				$rows = array();
+				foreach ((array) $rooms as $row) {
+					if (is_array($row) && isset($row['ttbm_hotel_room_name']) && is_scalar($row['ttbm_hotel_room_name'])) {
+						$rows[(string) $row['ttbm_hotel_room_name']] = $row;
+					}
+				}
+				return $rows;
+			}
+			/**
+			 * Whether this save would make a room free that is not free already.
+			 * Only users allowed by TTBM_Function::user_can_set_free_price() may.
+			 */
+			private static function is_new_free_room(array $stored_rooms, string $name, $price): bool {
+				if (!TTBM_Function::is_free_price_pair($price) || TTBM_Function::user_can_set_free_price()) {
+					return false;
+				}
+				$stored = $stored_rooms[$name] ?? null;
+				return !(is_array($stored) && TTBM_Function::is_free_price_pair($stored['ttbm_hotel_room_price'] ?? ''));
+			}
 			/**
 			 * Save the modern hotel editor form without relying on the classic submit.
 			 */
@@ -104,6 +125,14 @@
 					: (int) get_post_thumbnail_id($post_id);
 				if ($thumb_id <= 0) {
 					wp_send_json_error(array('message' => __('Featured image is required before saving this hotel.', 'tour-booking-manager')), 400);
+				}
+				$stored_rooms = self::stored_room_rows(get_post_meta($post_id, 'ttbm_room_details', true));
+				$room_names = isset($_POST['ttbm_hotel_room_name']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['ttbm_hotel_room_name'])) : array();
+				$room_prices = isset($_POST['ttbm_hotel_room_price']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['ttbm_hotel_room_price'])) : array();
+				foreach ($room_names as $i => $room_name) {
+					if ($room_name !== '' && self::is_new_free_room($stored_rooms, $room_name, $room_prices[$i] ?? '')) {
+						wp_send_json_error(array('message' => __('Only a store manager can make a room free. Enter a room price above zero.', 'tour-booking-manager')), 400);
+					}
 				}
 				if ((int) get_post_thumbnail_id($post_id) !== $thumb_id) {
 					set_post_thumbnail($post_id, $thumb_id);
@@ -422,11 +451,21 @@
 					$rsv = isset($_POST['room_reserve_qty']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['room_reserve_qty'])) : [];
 					$qty_type = isset($_POST['room_qty_type']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['room_qty_type'])) : [];
 					$description = isset($_POST['room_description']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['room_description'])) : [];
+					$stored_rooms = self::stored_room_rows($old_ticket_type);
 					$count = count($names);
 					for ($i = 0; $i < $count; $i++) {
 						$regular_price = $ticket_price[$i] ?? '';
 						$available_qty = $qty[$i] ?? '';
 						if ($names[$i] && is_numeric($regular_price) && (float) $regular_price >= 0 && is_numeric($available_qty) && (int) $available_qty > 0) {
+							/* Keep the saved price rather than store a free room this user
+							   may not create; a new room cannot start free. */
+							if (self::is_new_free_room($stored_rooms, $names[$i], $regular_price)) {
+								$stored = $stored_rooms[$names[$i]] ?? null;
+								if (!is_array($stored)) {
+									continue;
+								}
+								$regular_price = (string) ($stored['ttbm_hotel_room_price'] ?? '');
+							}
 							$new_ticket_type[] = array(
 								'room_type_icon' => $icon[$i] ?? '',
 								'ttbm_hotel_room_name' => $names[$i],

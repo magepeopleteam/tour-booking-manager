@@ -41,6 +41,12 @@ if (!defined('ABSPATH')) {
 					$time_slots = TTBM_Function::get_time($tour_id, $slot_check_date);
 					$time_slots_enabled = TTBM_Global_Function::get_post_info($tour_id, 'mep_disable_ticket_time', 'no') != 'no';
 					$ticketing_system = get_post_meta($tour_id, 'ttbm_ticketing_system', true);
+
+					$show_date_cards  = 'hide' !== TTBM_Global_Function::get_settings( 'ttbm_global_settings', 'booking_date_cards', 'show' );
+					$date_label       = $time_slots_enabled
+						? TTBM_Function::get_translation_settings( 'ttbm_string_select_date_time', __( 'Select Date & Time', 'tour-booking-manager' ) )
+						: TTBM_Function::get_translation_settings( 'ttbm_string_select_date', __( 'Select Date', 'tour-booking-manager' ) );
+					$date_placeholder = $show_date_cards ? $now : __( 'Choose a date', 'tour-booking-manager' );
 					?>
                     <div class="ttbm_date_time_select ttbm-date-select">
                         <div class="ttbm_select_date_area">
@@ -51,15 +57,17 @@ if (!defined('ABSPATH')) {
 							<?php } ?>
                             <div class="ttbm-date-time-toolbar booking-button ttbm-date-select__toolbar">
                                 <div class="date-picker ttbm-date-select__field">
-                                    <div class="date_time_label ttbm-title ttbm-date-select__label">
-										<span class="ttbm-date-select__label-text"><?php echo esc_html($time_slots_enabled ? TTBM_Function::get_translation_settings('ttbm_string_select_date_time', esc_html__('Select Date & Time', 'tour-booking-manager')) : TTBM_Function::get_translation_settings('ttbm_string_select_date', esc_html__('Select Date', 'tour-booking-manager'))); ?></span>
-                                    </div>
+									<?php if ( $show_date_cards ) { ?>
+										<div class="date_time_label ttbm-title ttbm-date-select__label">
+											<span class="ttbm-date-select__label-text"><?php echo esc_html( $date_label ); ?></span>
+										</div>
+									<?php } ?>
 									<label class="date-picker-icon ttbm-date-select__control" for="ttbm_select_date">
 										<span class="ttbm-date-select__icon" aria-hidden="true">
 											<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17"/><path d="M8 3.5v3"/><path d="M16 3.5v3"/></svg>
 										</span>
 										<input type="hidden" name="ttbm_date" value="<?php echo esc_attr($hidden_date); ?>" required/>
-										<input id="ttbm_select_date" type="text" value="<?php echo esc_attr($visible_date); ?>" class="formControl mb-0" placeholder="<?php echo esc_attr($now); ?>" readonly required data-ttbm-first-date="<?php echo esc_attr( ! empty( $all_dates ) ? gmdate( 'Y-m-d', strtotime( current( $all_dates ) ) ) : '' ); ?>"/>
+										<input id="ttbm_select_date" type="text" value="<?php echo esc_attr( $visible_date ); ?>" class="formControl mb-0" placeholder="<?php echo esc_attr( $date_placeholder ); ?>" aria-label="<?php echo esc_attr( $date_label ); ?>" readonly required data-ttbm-first-date="<?php echo esc_attr( ! empty( $all_dates ) ? gmdate( 'Y-m-d', strtotime( current( $all_dates ) ) ) : '' ); ?>"/>
 										<span class="ttbm_date_chevron fas fa-chevron-down" aria-hidden="true"></span>
 									</label>
                                 </div>
@@ -85,7 +93,9 @@ if (!defined('ABSPATH')) {
                             </div>
                             <p class="ttbm-date-tiles-note"><?php esc_html_e('Only dates with seats are shown.', 'tour-booking-manager'); ?></p>
                         </div>
-						<div class="ttbm-date-tiles" id="ttbm_date_tiles" role="group" aria-label="<?php esc_attr_e('Available dates', 'tour-booking-manager'); ?>"></div>
+						<?php if ( $show_date_cards ) { ?>
+							<div class="ttbm-date-tiles" id="ttbm_date_tiles" role="group" aria-label="<?php esc_attr_e( 'Available dates', 'tour-booking-manager' ); ?>"></div>
+						<?php } ?>
 						<?php if ($time_slots_enabled && ($template_name == 'viator.php' || $check_ability == 'availability_section')) {
                             $style = $visible_date ? '' : 'display:none;';
                             ?>

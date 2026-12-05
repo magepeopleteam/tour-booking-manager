@@ -29,6 +29,68 @@
         root.daterangepicker = factory(root.moment, root.jQuery);
     }
 }(this, function(moment, $) {
+    // TTBM security patch: the picker markup, defined once. Callers can pass it
+    // explicitly ($.fn.daterangepicker.defaultTemplate) and the constructor
+    // falls back to it; it is never read from the page.
+    var DEFAULT_TEMPLATE =
+        '<div class="daterangepicker">' +
+        '<div class="ranges"></div>' +
+        '<div class="drp-calendar left">' +
+        '<div class="calendar-table"></div>' +
+        '<div class="calendar-time"></div>' +
+        '</div>' +
+        '<div class="drp-calendar right">' +
+        '<div class="calendar-table"></div>' +
+        '<div class="calendar-time"></div>' +
+        '</div>' +
+        '<div class="drp-buttons">' +
+        '<span class="drp-selected"></span>' +
+        '<button class="cancelBtn" type="button"></button>' +
+        '<button class="applyBtn" disabled="disabled" type="button"></button> ' +
+        '</div>' +
+        '</div>';
+
+    // TTBM security patch: the only options still read from the element's
+    // data-* attributes, each with the one type it may have. All are flags,
+    // numbers or date strings; none reaches jQuery's HTML parser.
+    // template, parentEl, locale, ranges and the button-class options are left
+    // out on purpose: element attributes can come from post content (e.g. a
+    // Contributor's Custom HTML block) and those options become markup, so
+    // they must be passed in the JavaScript options instead.
+    var DATA_API_OPTIONS = {
+        autoApply: 'boolean',
+        autoUpdateInput: 'boolean',
+        alwaysShowCalendars: 'boolean',
+        linkedCalendars: 'boolean',
+        singleDatePicker: 'boolean',
+        showDropdowns: 'boolean',
+        showWeekNumbers: 'boolean',
+        showISOWeekNumbers: 'boolean',
+        showCustomRangeLabel: 'boolean',
+        timePicker: 'boolean',
+        timePicker24Hour: 'boolean',
+        timePickerSeconds: 'boolean',
+        timePickerIncrement: 'number',
+        minYear: 'number',
+        maxYear: 'number',
+        startDate: 'string',
+        endDate: 'string',
+        minDate: 'string',
+        maxDate: 'string',
+        opens: 'string',
+        drops: 'string'
+    };
+
+    var readDataApiOptions = function(element) {
+        var data = element.data() || {};
+        var safe = {};
+        for (var key in DATA_API_OPTIONS) {
+            if (Object.prototype.hasOwnProperty.call(DATA_API_OPTIONS, key) && typeof data[key] === DATA_API_OPTIONS[key])
+                safe[key] = data[key];
+        }
+        return safe;
+    };
+
     var DateRangePicker = function(element, options, cb) {
 
         //default settings for options
@@ -94,27 +156,14 @@
 
         //allow setting options with data attributes
         //data-api options will be overwritten with custom javascript options
-        options = $.extend(this.element.data(), options);
+        //TTBM security patch: only DATA_API_OPTIONS are taken from data-*
+        //(never template/parentEl/locale/ranges), copied into a new object so
+        //the element's own jQuery data store is not modified.
+        options = $.extend({}, readDataApiOptions(this.element), options);
 
         //html template for the picker UI
         if (typeof options.template !== 'string' && !(options.template instanceof $))
-            options.template =
-                '<div class="daterangepicker">' +
-                '<div class="ranges"></div>' +
-                '<div class="drp-calendar left">' +
-                '<div class="calendar-table"></div>' +
-                '<div class="calendar-time"></div>' +
-                '</div>' +
-                '<div class="drp-calendar right">' +
-                '<div class="calendar-table"></div>' +
-                '<div class="calendar-time"></div>' +
-                '</div>' +
-                '<div class="drp-buttons">' +
-                '<span class="drp-selected"></span>' +
-                '<button class="cancelBtn" type="button"></button>' +
-                '<button class="applyBtn" disabled="disabled" type="button"></button> ' +
-                '</div>' +
-                '</div>';
+            options.template = DEFAULT_TEMPLATE;
 
         this.parentEl = (options.parentEl && $(options.parentEl).length) ? $(options.parentEl) : $(this.parentEl);
         this.container = $(options.template).appendTo(this.parentEl);
@@ -1572,6 +1621,9 @@
         });
         return this;
     };
+
+    // TTBM security patch: lets callers pass the picker markup explicitly.
+    $.fn.daterangepicker.defaultTemplate = DEFAULT_TEMPLATE;
 
     return DateRangePicker;
 

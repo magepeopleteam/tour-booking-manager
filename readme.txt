@@ -231,7 +231,9 @@ Use the [WordPress.org support forum](https://wordpress.org/support/plugin/tour-
 
 
 == Changelog ==
-= 2.3.18 – 2 December 2026 =
+= 2.3.18 – 5 December 2026 =
+* Security: The tour and hotel search date pickers attach only to the plugin's own date fields, and the bundled date range picker no longer reads its HTML template, container, labels or ranges from an element's `data-*` attributes, so a Contributor can no longer run script through post content. The front-end scripts load only for registered plugin shortcodes. Thanks to AndrewN for reporting this issue.
+* New: Setting to hide the booking date cards and show only the calendar.
 * Security: The unauthenticated `ttbm_top_search_ajax` search and the tour list queries now set `post_status` explicitly, so the admin-ajax context no longer returns draft, pending or scheduled tours to visitors (private tours only when "Private Tours for Logged-in Users" allows them). Thanks to ngvuthdanh for reporting this issue.
 * Security: Booking AJAX and query helpers only serve published tours the visitor is allowed to read.
 * Fix: Booking requests are checked on the server against the tour schedule (booking window, off days, registration end, stop-sale hours, time slots), and hotel rooms are held to the free rooms at add to cart and checkout.

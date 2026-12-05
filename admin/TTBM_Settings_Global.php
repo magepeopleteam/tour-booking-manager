@@ -648,6 +648,20 @@
 							)
 						),
 						array(
+							'name'              => 'booking_date_cards',
+							'label'             => esc_html__( 'Booking Date Cards', 'tour-booking-manager' ),
+							'desc'              => esc_html__( 'Show or hide the date cards and the “See all available dates” link in the booking form. Customers can still choose a date from the calendar.', 'tour-booking-manager' ),
+							'type'              => 'select',
+							'default'           => 'show',
+							'options'           => array(
+								'show' => esc_html__( 'Show', 'tour-booking-manager' ),
+								'hide' => esc_html__( 'Hide', 'tour-booking-manager' ),
+							),
+							'sanitize_callback' => static function ( $value ) {
+								return 'hide' === $value ? 'hide' : 'show';
+							},
+						),
+						array(
 							'name' => 'date_format_short',
 							'label' => esc_html__('Short Date  Format', 'tour-booking-manager'),
 							'desc' => esc_html__('If you want to change Short Date  Format, please select format. Default  is M , Y.', 'tour-booking-manager'),

@@ -402,12 +402,17 @@ jQuery(document).ready(function ($) {
     let startDate, endDate;
 
     function ttbmInitHotelSearchDateRangePicker() {
-        const $input = $('#ttbm_date_range');
+        // The plugin's own hotel search field only ([wptravelly-hotel-search] form).
+        // A bare '#ttbm_date_range' also matched any element given that id in post
+        // content. Post content cannot contain <form>/<input>, so this stays on plugin markup.
+        const $input = $('form.ttbm-hotel-search-form input#ttbm_date_range[name="search_date_range"]').first();
         if (!$input.length || $input.data('ttbm-hotel-drp-init') || typeof $.fn.daterangepicker !== 'function') {
             return;
         }
         const separator = ' \u2013 ';
         $input.daterangepicker({
+            // Explicit markup and container, so neither can come from the element's data-* attributes.
+            template: $.fn.daterangepicker.defaultTemplate,
             autoApply: true,
             autoUpdateInput: true,
             minDate: moment().startOf('day'),

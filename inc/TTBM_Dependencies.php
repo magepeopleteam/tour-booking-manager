@@ -168,13 +168,11 @@
 					}
 				}
 				// Shortcode or Elementor widget embedded in the current content.
+				// Only a registered TTBM shortcode counts, not any "[ttbm-" text,
+				// so post content cannot pull in the bundle with a look-alike.
 				$post = get_post();
 				if ($post instanceof WP_Post) {
-					if ($post->post_content && (
-						false !== strpos($post->post_content, '[ttbm-') ||
-						false !== strpos($post->post_content, '[travel-') ||
-						false !== strpos($post->post_content, '[wptravelly-')
-					)) {
+					if (TTBM_Global_Function::content_has_ttbm_shortcode($post->post_content)) {
 						return true;
 					}
 					// Elementor stores builder content in _elementor_data (JSON), not
@@ -185,9 +183,7 @@
 					$elementor_data = get_post_meta($post->ID, '_elementor_data', true);
 					if (is_string($elementor_data) && (
 						false !== strpos($elementor_data, 'ttbm-tour-') ||
-						false !== strpos($elementor_data, '[ttbm-') ||
-						false !== strpos($elementor_data, '[travel-') ||
-						false !== strpos($elementor_data, '[wptravelly-')
+						TTBM_Global_Function::content_has_ttbm_shortcode($elementor_data)
 					)) {
 						return true;
 					}
@@ -208,7 +204,7 @@
 				if (is_admin() || !is_string($tag)) {
 					return $output;
 				}
-				if (0 === strpos($tag, 'ttbm-') || 0 === strpos($tag, 'travel-') || 0 === strpos($tag, 'wptravelly-')) {
+				if (TTBM_Global_Function::is_ttbm_shortcode_tag($tag)) {
 					$this->enqueue_frontend_bundle();
 				}
 				return $output;
@@ -432,7 +428,8 @@
 				);
 				wp_enqueue_script( 'moment' );
 				wp_enqueue_style('ttbm_date_range_picker', TTBM_PLUGIN_URL . '/assets/date_range_picker/date_range_picker.min.css', array(), '1');
-				wp_enqueue_script('ttbm_date_range_picker_js', TTBM_PLUGIN_URL . '/assets/date_range_picker/date_range_picker.js', array('jquery', 'moment'), '1', true);
+				// Versioned by file time (was a fixed '1') so browsers and page caches pick up library patches.
+				wp_enqueue_script('ttbm_date_range_picker_js', TTBM_PLUGIN_URL . '/assets/date_range_picker/date_range_picker.js', array('jquery', 'moment'), filemtime(TTBM_PLUGIN_DIR . '/assets/date_range_picker/date_range_picker.js'), true);
 				wp_enqueue_style('ttbm_registration', TTBM_PLUGIN_URL . '/assets/frontend/ttbm_registration.css', array(), filemtime(TTBM_PLUGIN_DIR . '/assets/frontend/ttbm_registration.css'));
 				wp_register_style('ttbm_hotel_lists', TTBM_PLUGIN_URL . '/assets/frontend/ttbm_hotel_lists.css', array('ttbm_registration'), filemtime(TTBM_PLUGIN_DIR . '/assets/frontend/ttbm_hotel_lists.css'));
 				wp_register_style('ttbm_details', TTBM_PLUGIN_URL . '/assets/frontend/ttbm_details.css', array('ttbm_hotel_lists'), filemtime(TTBM_PLUGIN_DIR . '/assets/frontend/ttbm_details.css'));

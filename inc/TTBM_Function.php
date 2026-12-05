@@ -2020,6 +2020,12 @@
 		 * a time that is not a slot would be counted in a bucket of its own and
 		 * never against the slot's capacity.
 		 *
+		 * For the same reason the request must spell the departure exactly as
+		 * the booking form does (TTBM_Booking::normalize_tour_date()): seats and
+		 * extra services are stored under the posted string and matched on it
+		 * later, so "10:00:30", "T10:00", another date format or a timezone
+		 * suffix would pass here as the real departure and then never be counted.
+		 *
 		 * @param int    $tour_id
 		 * @param string $date Y-m-d, or Y-m-d H:i for a timed departure.
 		 * @return true|WP_Error
@@ -2034,7 +2040,8 @@
 				$day = gmdate('Y-m-d', $timestamp);
 				$time = gmdate('H:i', $timestamp);
 				$has_time = (bool) preg_match('/\d{1,2}:\d{2}/', $date);
-				if (isset(self::get_bookable_days($tour_id)[$day])) {
+				$canonical = $has_time ? $day . ' ' . $time : $day;
+				if ($date === $canonical && isset(self::get_bookable_days($tour_id)[$day])) {
 					$times = self::get_bookable_times($tour_id, $day);
 					if (empty($times)) {
 						$result = $has_time ? $error : true;

@@ -168,6 +168,16 @@
 					}
 					$requested_tickets[] = array('ticket_name' => $name, 'ticket_qty' => $qty[$i], 'ttbm_date' => $start_date);
 				}
+				/* validate_ticket_availability() checks the departure of each ticket it
+				   is given. Extra services are sold per departure too, so a request with
+				   no ticket rows still has to name a departure the tour runs. */
+				if (empty($requested_tickets) && 'general' === TTBM_Function::get_tour_type($tour_id)) {
+					$date_check = TTBM_Function::validate_booking_date($tour_id, $start_date);
+					if (is_wp_error($date_check)) {
+						wc_add_notice($date_check->get_error_message(), 'error');
+						return false;
+					}
+				}
 				$result = TTBM_Function::validate_ticket_availability($tour_id, $requested_tickets);
 				if (is_wp_error($result)) {
 					wc_add_notice($result->get_error_message(), 'error');
@@ -358,7 +368,15 @@
 							$hotel_requests[] = $hotel_request;
 						}
 					}
-					foreach ((array) ($values['ttbm_ticket_info'] ?? array()) as $ticket) {
+					$line_tickets = (array) ($values['ttbm_ticket_info'] ?? array());
+					// A line with no tickets (extra services only) still books a departure.
+					if (empty($line_tickets) && 'general' === TTBM_Function::get_tour_type($ttbm_id)) {
+						$date_check = TTBM_Function::validate_booking_date($ttbm_id, (string) ($values['ttbm_date'] ?? ''));
+						if (is_wp_error($date_check)) {
+							wc_add_notice($date_check->get_error_message(), 'error');
+						}
+					}
+					foreach ($line_tickets as $ticket) {
 						$ticket['ttbm_date'] = $ticket['ttbm_date'] ?? ($values['ttbm_date'] ?? '');
 						$requested[$ttbm_id][] = $ticket;
 					}

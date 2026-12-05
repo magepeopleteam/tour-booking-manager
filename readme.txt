@@ -5,7 +5,7 @@ Tags: tour booking, travel agency, travel booking, tour operator, hotel booking
 Requires at least: 4.4.0
 Tested up to: 7.0
 Requires PHP: 7.0
-Stable tag: 2.3.15
+Stable tag: 2.3.18
 License: GPL v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -231,6 +231,18 @@ Use the [WordPress.org support forum](https://wordpress.org/support/plugin/tour-
 
 
 == Changelog ==
+= 2.3.18 – 5 December 2026 =
+* Security: The tour and hotel search date pickers attach only to the plugin's own date fields, and the bundled date range picker no longer reads its HTML template, container, labels or ranges from an element's `data-*` attributes, so a Contributor can no longer run script through post content. The front-end scripts load only for registered plugin shortcodes. Thanks to AndrewN for reporting this issue.
+* New: Setting to hide the booking date cards and show only the calendar.
+* Security: The unauthenticated `ttbm_top_search_ajax` search and the tour list queries now set `post_status` explicitly, so the admin-ajax context no longer returns draft, pending or scheduled tours to visitors (private tours only when "Private Tours for Logged-in Users" allows them). Thanks to ngvuthdanh for reporting this issue.
+* Security: Booking AJAX and query helpers only serve published tours the visitor is allowed to read.
+* Fix: Booking requests are checked on the server against the tour schedule (booking window, off days, registration end, stop-sale hours, time slots), and hotel rooms are held to the free rooms at add to cart and checkout.
+* Fix: Cancelling, trashing or deleting an order releases its seats; restoring it holds them again.
+
+= 2.3.17 =
+* Fix: Give the AppNeck SDK instance its own variable name.
+* Fix: Enforce publish capability and attachment checks on place creation.
+
 = 2.3.16 =
 * Security: Enforce `ttbm_places` publish capability (`publish_posts`, saving as `pending` otherwise) and attachment read/image checks in `ttbm_new_place_save`, and remove `nopriv` hooks from admin place popup actions. Thanks to Raphael P. Cigana for reporting this issue.
 

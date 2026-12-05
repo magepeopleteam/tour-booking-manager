@@ -959,6 +959,56 @@
 				}
 //				update_post_meta($hotel_id, 'ttbm_hotel_bookings', $bookings);
 			}
+			//***********************************//
+			/**
+			 * Whether a shortcode tag is one of this plugin's: [ttbm-*], [travel-*], [wptravelly-*].
+			 *
+			 * @param mixed $tag Shortcode tag.
+			 * @return bool
+			 */
+			public static function is_ttbm_shortcode_tag($tag): bool {
+				if (!is_string($tag) || '' === $tag) {
+					return false;
+				}
+				foreach (array('ttbm-', 'travel-', 'wptravelly-') as $prefix) {
+					if (0 === strpos($tag, $prefix)) {
+						return true;
+					}
+				}
+				return false;
+			}
+			/**
+			 * Whether $content contains a registered TTBM shortcode that WordPress
+			 * will actually run.
+			 *
+			 * Uses WordPress's own shortcode parser on the registered TTBM tags, rather
+			 * than a raw "[ttbm-" substring, so text that only looks like a shortcode
+			 * (or an escaped [[ttbm-...]]) does not load the front-end bundle.
+			 *
+			 * @param mixed $content Post content or builder data.
+			 * @return bool
+			 */
+			public static function content_has_ttbm_shortcode($content): bool {
+				global $shortcode_tags;
+				if (!is_string($content) || false === strpos($content, '[') || empty($shortcode_tags) || !is_array($shortcode_tags)) {
+					return false;
+				}
+				$tags = array_values(array_filter(array_keys($shortcode_tags), array(__CLASS__, 'is_ttbm_shortcode_tag')));
+				if (empty($tags)) {
+					return false;
+				}
+				if (!preg_match_all('/' . get_shortcode_regex($tags) . '/', $content, $matches, PREG_SET_ORDER)) {
+					return false;
+				}
+				foreach ($matches as $shortcode) {
+					// [[tag]] is an escaped shortcode: WordPress prints it as text.
+					if ('[' === $shortcode[1] && ']' === $shortcode[6]) {
+						continue;
+					}
+					return true;
+				}
+				return false;
+			}
 		}
 		new TTBM_Global_Function();
 	}

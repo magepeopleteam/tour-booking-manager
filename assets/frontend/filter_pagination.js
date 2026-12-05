@@ -200,14 +200,22 @@
 		});*/
 
 
+		// The plugin's own travel-dates field only (TTBM_Filter_Pagination::select_month_filter()).
+		// A bare '#ttbm_date_start_end_input' also matched any element given that id in
+		// post content, e.g. a Contributor's Custom HTML <div>. Post content cannot
+		// contain an <input>, so tag + name + container keep this on plugin markup.
+		const ttbmTourDateInputSelector = 'div.ttbm-top-search-date > input#ttbm_date_start_end_input[name="ttbm_date_start_end_input"]';
+
 		let ttbmInitTourSearchDateRangePicker = function () {
-			const $input = $('#ttbm_date_start_end_input');
+			const $input = $(ttbmTourDateInputSelector).first();
 			if (!$input.length || $input.data('ttbm-tour-drp-init') || typeof $.fn.daterangepicker !== 'function' || typeof moment !== 'function') {
 				return;
 			}
 
 			const separator = ' \u2013 ';
 			const pickerOptions = {
+				// Explicit markup and container, so neither can come from the element's data-* attributes.
+				template: $.fn.daterangepicker.defaultTemplate,
 				autoApply: true,
 				autoUpdateInput: false,
 				minDate: moment().startOf('day'),
@@ -255,14 +263,14 @@
 
 		ttbmInitTourSearchDateRangePicker();
 
-		$("#ttbm_date_start_end_input").on("focus click", function () {
+		$(ttbmTourDateInputSelector).on("focus click", function () {
 			const drp = $(this).data('daterangepicker');
 			if (drp) {
 				drp.show();
 			}
 		});
 		$("#ttbm_start_end_calendar_icon").on("click", function () {
-			$("#ttbm_date_start_end_input").trigger('click');
+			$(ttbmTourDateInputSelector).first().trigger('click');
 		});
 
 

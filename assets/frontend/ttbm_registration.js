@@ -562,6 +562,8 @@ function get_ttbm_sold_ticket(parent, tour_id, tour_date) {
             const checkin = $input.attr('data-checkin');
             const checkout = $input.attr('data-checkout');
             const pickerOptions = {
+                // Explicit markup and container, so neither can come from the element's data-* attributes.
+                template: $.fn.daterangepicker.defaultTemplate,
                 autoUpdateInput: false,
                 minDate: moment().startOf('day'),
                 autoApply: true,

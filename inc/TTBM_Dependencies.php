@@ -168,13 +168,11 @@
 					}
 				}
 				// Shortcode or Elementor widget embedded in the current content.
+				// Only a registered TTBM shortcode counts, not any "[ttbm-" text,
+				// so post content cannot pull in the bundle with a look-alike.
 				$post = get_post();
 				if ($post instanceof WP_Post) {
-					if ($post->post_content && (
-						false !== strpos($post->post_content, '[ttbm-') ||
-						false !== strpos($post->post_content, '[travel-') ||
-						false !== strpos($post->post_content, '[wptravelly-')
-					)) {
+					if (TTBM_Global_Function::content_has_ttbm_shortcode($post->post_content)) {
 						return true;
 					}
 					// Elementor stores builder content in _elementor_data (JSON), not
@@ -185,9 +183,7 @@
 					$elementor_data = get_post_meta($post->ID, '_elementor_data', true);
 					if (is_string($elementor_data) && (
 						false !== strpos($elementor_data, 'ttbm-tour-') ||
-						false !== strpos($elementor_data, '[ttbm-') ||
-						false !== strpos($elementor_data, '[travel-') ||
-						false !== strpos($elementor_data, '[wptravelly-')
+						TTBM_Global_Function::content_has_ttbm_shortcode($elementor_data)
 					)) {
 						return true;
 					}
@@ -208,7 +204,7 @@
 				if (is_admin() || !is_string($tag)) {
 					return $output;
 				}
-				if (0 === strpos($tag, 'ttbm-') || 0 === strpos($tag, 'travel-') || 0 === strpos($tag, 'wptravelly-')) {
+				if (TTBM_Global_Function::is_ttbm_shortcode_tag($tag)) {
 					$this->enqueue_frontend_bundle();
 				}
 				return $output;

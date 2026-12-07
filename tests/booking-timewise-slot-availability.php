@@ -219,6 +219,24 @@ try {
 
 	$slots = $render_slots($tour, $day);
 	$assert('Afternoon - 80 seats left' === ($slots['select'][$departure]['label'] ?? ''), 'Removing the override restores the slot stock');
+
+	/*
+	 * PRO: a slot without stock sells from the ticket types, so its total is
+	 * the sum of the ticket rows. PRO used to treat every slot of a time-wise
+	 * tour as a pool and took a rule off that total a second time.
+	 */
+	if (class_exists('TTBM_Ticket_Capacity_Override')) {
+		update_post_meta($tour, TTBM_Ticket_Capacity_Override::meta_key(), array(array(
+			'id' => 'evening_test', 'type' => 'single', 'ticket_type' => 'Adult', 'start' => $day, 'end' => $day,
+			'time' => '18:00', 'adjustment_mode' => 'reduce', 'amount' => 20,
+		)));
+		TTBM_Function::flush_request_cache();
+		$info = TTBM_Function::get_ticket_availability_info($tour, $evening);
+		$assert(60 === (int) ($info['Adult']['available_qty'] ?? -1) && 80 === (int) ($info['Child']['available_qty'] ?? -1), 'PRO: a rule on a slot without stock moves only its ticket type');
+		TTBM_Function::flush_request_cache();
+		$assert(140 === (int) TTBM_Function::get_total_available($tour, $evening), 'PRO: a slot without stock is not a pool, so its rule applies once (needs PRO with the slot-pool fix)');
+		delete_post_meta($tour, TTBM_Ticket_Capacity_Override::meta_key());
+	}
 } finally {
 	if (!empty($tour)) {
 		$posts = array_merge($posts, get_posts(array('post_type' => 'ttbm_booking', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => -1, 'meta_key' => 'ttbm_id', 'meta_value' => $tour)));

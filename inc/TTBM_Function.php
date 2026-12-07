@@ -1859,12 +1859,15 @@
 			 * Availability for a single departure (date + time slot) under time-wise
 			 * stock.
 			 *
-			 * This is the single source every consumer resolves to: the availability
-			 * filters in TTBM_Timewise_Stock, the time slot chips, and the cart
-			 * validator all read it, so a slot's number can never drift between the
-			 * chip, the ticket table and checkout. It must therefore stay free of
-			 * calls back into get_total_available() / get_ticket_availability_info(),
-			 * which are themselves filtered through this value.
+			 * This is the raw slot pool: the availability filters in
+			 * TTBM_Timewise_Stock start from it. It must therefore stay free of calls
+			 * back into get_total_available() / get_ticket_availability_info(), which
+			 * are themselves filtered through this value.
+			 *
+			 * It is not the number to show or enforce. Filters that run later (PRO's
+			 * date Capacity Override) can change the pool, so the time slot list and
+			 * the cart checks read get_total_available($tour_id, $datetime) -- the
+			 * same figure as the ticket table and checkout.
 			 *
 			 * @return array{enabled:bool,capacity:int,sold:int,available:int,datetime:string}
 			 */

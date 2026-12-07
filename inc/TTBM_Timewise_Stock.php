@@ -152,6 +152,17 @@
 				return $requested;
 			}
 			/**
+			 * Seats a customer can still book on the departure.
+			 *
+			 * $context['available'] is the raw slot pool that the filters above start
+			 * from. A filter that runs after them can still change it -- PRO's date
+			 * Capacity Override (priority 30) is one -- so read the final figure back
+			 * through get_total_available(), as the ticket table and checkout do.
+			 */
+			private function sellable_seats($tour_id, array $context): int {
+				return max(0, (int) TTBM_Function::get_total_available($tour_id, $context['datetime']));
+			}
+			/**
 			 * Read the departure date off a prepared cart-ticket payload.
 			 *
 			 * cart_ticket_info() stamps ttbm_date on every row from the submitted
@@ -185,7 +196,7 @@
 				if (!$context) {
 					return $ticket_info;
 				}
-				$remaining = $context['available'];
+				$remaining = $this->sellable_seats($tour_id, $context);
 				$normalized = array();
 				foreach ($ticket_info as $ticket) {
 					$ticket_qty = isset($ticket['ticket_qty']) ? (int) $ticket['ticket_qty'] : 0;
@@ -221,7 +232,8 @@
 					return;
 				}
 				$requested = $this->requested_seats($ticket_info, $tour_id);
-				if ($requested <= $context['available'] || !function_exists('wc_add_notice')) {
+				$available = $this->sellable_seats($tour_id, $context);
+				if ($requested <= $available || !function_exists('wc_add_notice')) {
 					return;
 				}
 				$slot_label = TTBM_Global_Function::date_format($context['datetime'], 'full');
@@ -230,7 +242,7 @@
 						/* translators: 1: departure date and time, 2: seats still available, 3: seats requested */
 						esc_html__('Only %2$d seat(s) are left for the %1$s departure, but %3$d were requested. Please update the quantity.', 'tour-booking-manager'),
 						esc_html($slot_label),
-						(int) $context['available'],
+						$available,
 						(int) $requested
 					),
 					'error'

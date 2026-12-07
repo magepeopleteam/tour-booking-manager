@@ -339,8 +339,7 @@
 				if (!WC()->cart) {
 					return;
 				}
-				$requested = array();
-				$hotel_requests = array();
+				$lines = array();
 				foreach (WC()->cart->get_cart() as $values) {
 					/* A hotel-only line has its own checks (TTBM_Hotel_Booking); it is
 					   collected here so it competes with tour + hotel lines for rooms. */
@@ -350,48 +349,27 @@
 							$name = is_array($room) && !empty($room['name']) && is_scalar($room['name']) ? (string) $room['name'] : (string) $room_key;
 							$rooms[$name] = ($rooms[$name] ?? 0) + (is_array($room) ? absint($room['quantity'] ?? 0) : 0);
 						}
-						$hotel_requests[] = array(
+						$lines[] = array('hotel_request' => array(
 							'hotel_id' => absint($values['ttbm_hotel_info']['hotel_id'] ?? 0),
 							'check_in' => (string) ($values['ttbm_hotel_info']['ttbm_checkin_date'] ?? ''),
 							'check_out' => (string) ($values['ttbm_hotel_info']['ttbm_checkout_date'] ?? ''),
 							'rooms' => $rooms,
-						);
+						));
 						continue;
 					}
 					$ttbm_id = TTBM_Function::post_id_multi_language($values['ttbm_id'] ?? 0);
 					if (get_post_type($ttbm_id) != TTBM_Function::get_cpt_name()) {
 						continue;
 					}
-					if ('hotel' === TTBM_Function::get_tour_type($ttbm_id)) {
-						$hotel_request = TTBM_Function::hotel_request_from_booking($values['ttbm_hotel_info'] ?? array(), $values['ttbm_ticket_info'] ?? array());
-						if ($hotel_request) {
-							$hotel_requests[] = $hotel_request;
-						}
-					}
-					$line_tickets = (array) ($values['ttbm_ticket_info'] ?? array());
-					// A line with no tickets (extra services only) still books a departure.
-					if (empty($line_tickets) && 'general' === TTBM_Function::get_tour_type($ttbm_id)) {
-						$date_check = TTBM_Function::validate_booking_date($ttbm_id, (string) ($values['ttbm_date'] ?? ''));
-						if (is_wp_error($date_check)) {
-							wc_add_notice($date_check->get_error_message(), 'error');
-						}
-					}
-					foreach ($line_tickets as $ticket) {
-						$ticket['ttbm_date'] = $ticket['ttbm_date'] ?? ($values['ttbm_date'] ?? '');
-						$requested[$ttbm_id][] = $ticket;
-					}
+					$lines[] = array(
+						'tour_id' => $ttbm_id,
+						'ticket_info' => $values['ttbm_ticket_info'] ?? array(),
+						'hotel_info' => $values['ttbm_hotel_info'] ?? array(),
+						'date' => (string) ($values['ttbm_date'] ?? ''),
+					);
 				}
-				foreach ($requested as $ttbm_id => $tickets) {
-					$result = TTBM_Function::validate_ticket_availability($ttbm_id, $tickets);
-					if (is_wp_error($result)) {
-						wc_add_notice($result->get_error_message(), 'error');
-					}
-				}
-				if (!empty($hotel_requests)) {
-					$result = TTBM_Function::validate_hotel_room_requests($hotel_requests);
-					if (is_wp_error($result)) {
-						wc_add_notice($result->get_error_message(), 'error');
-					}
+				foreach (TTBM_Function::validate_booking_inventory($lines) as $error) {
+					wc_add_notice($error->get_error_message(), 'error');
 				}
 			}
 			public function checkout_create_order_line_item($item, $cart_item_key, $values) {
@@ -476,28 +454,93 @@
 					$order = wc_get_order($order_id);
 					$order_status = $order->get_status();
 					if ($order_status != 'failed') {
-						//$item_id = current( array_keys( $order->get_items() ) );
+						$bookings = array();
 						foreach ($order->get_items() as $item_id => $item) {
 							if (!self::check_duplicate_order($order_id, $item_id)) {
 								$ttbm_id = TTBM_Global_Function::get_order_item_meta($item_id, '_ttbm_id');
 								$ttbm_id = TTBM_Function::post_id_multi_language($ttbm_id);
 								if (get_post_type($ttbm_id) == TTBM_Function::get_cpt_name()) {
 									$ticket = TTBM_Global_Function::get_order_item_meta($item_id, '_ttbm_ticket_info');
-									$ticket_info = $ticket ? TTBM_Global_Function::data_sanitize($ticket) : [];
 									$hotel = TTBM_Global_Function::get_order_item_meta($item_id, '_ttbm_hotel_info');
-									$hotel_info = $hotel ? TTBM_Global_Function::data_sanitize($hotel) : [];
 									$user = TTBM_Global_Function::get_order_item_meta($item_id, '_ttbm_user_info');
-									$user_info = $user ? TTBM_Global_Function::data_sanitize($user) : [];
 									$service = TTBM_Global_Function::get_order_item_meta($item_id, '_ttbm_service_info');
-									$service_info = $service ? TTBM_Global_Function::data_sanitize($service) : [];
-									self::add_billing_data($ticket_info, $hotel_info, $user_info, $ttbm_id, $order_id);
-									self::add_extra_service_data($service_info, $ttbm_id, $order_id);
+									$bookings[] = array(
+										'ttbm_id' => $ttbm_id,
+										'date' => (string) TTBM_Global_Function::get_order_item_meta($item_id, '_ttbm_date'),
+										'ticket_info' => $ticket ? TTBM_Global_Function::data_sanitize($ticket) : [],
+										'hotel_info' => $hotel ? TTBM_Global_Function::data_sanitize($hotel) : [],
+										'user_info' => $user ? TTBM_Global_Function::data_sanitize($user) : [],
+										'service_info' => $service ? TTBM_Global_Function::data_sanitize($service) : [],
+									);
 								}
 							}
+						}
+						if ($bookings) {
+							self::write_order_bookings($order_id, $bookings);
 						}
 					}
 					do_action('ttbm_send_mail', $order_id);
 					update_post_meta($order_id, 'ttbm_initial_email_send', 'yes');
+				}
+			}
+			/**
+			 * Write an order's booking rows. The cart was checked at checkout
+			 * validation, but another order can take the same seats before this
+			 * one is placed, so the seats are checked again and the rows written
+			 * while holding the booking lock (TTBM_Function::acquire_booking_lock()).
+			 * When the seats are gone the checkout is stopped before payment, the
+			 * way WooCommerce stops it for its own stock (wc_reserve_stock_for_order()).
+			 *
+			 * @param int   $order_id
+			 * @param array $bookings The order's tour lines (see woocommerce_before_thankyou()).
+			 * @throws Exception When the seats are gone or the lock is busy, during a checkout that catches it.
+			 */
+			private static function write_order_bookings($order_id, array $bookings) {
+				$lock = TTBM_Function::acquire_booking_lock();
+				if (is_wp_error($lock)) {
+					self::stop_checkout($lock);
+				}
+				try {
+					if (!is_wp_error($lock)) {
+						$lines = array();
+						foreach ($bookings as $booking) {
+							$lines[] = array(
+								'tour_id' => $booking['ttbm_id'],
+								'ticket_info' => $booking['ticket_info'],
+								'hotel_info' => $booking['hotel_info'],
+								'date' => $booking['date'],
+							);
+						}
+						$errors = TTBM_Function::validate_booking_inventory($lines);
+						if ($errors) {
+							self::stop_checkout(reset($errors));
+						}
+					}
+					foreach ($bookings as $booking) {
+						self::add_billing_data($booking['ticket_info'], $booking['hotel_info'], $booking['user_info'], $booking['ttbm_id'], $order_id);
+						self::add_extra_service_data($booking['service_info'], $booking['ttbm_id'], $order_id);
+					}
+				} finally {
+					if (!is_wp_error($lock)) {
+						TTBM_Function::release_booking_lock();
+					}
+				}
+			}
+			/**
+			 * Stop the checkout that is placing this order, before payment. Both
+			 * checkouts catch an exception thrown from their order-processed hook
+			 * and show its message. Anywhere else nothing would catch it, so the
+			 * booking goes ahead as it did before the re-check.
+			 *
+			 * @throws Exception
+			 */
+			private static function stop_checkout(WP_Error $error) {
+				$message = $error->get_error_message();
+				if (doing_action('woocommerce_store_api_checkout_order_processed') && class_exists('Automattic\WooCommerce\StoreApi\Exceptions\RouteException')) {
+					throw new Automattic\WooCommerce\StoreApi\Exceptions\RouteException(esc_html($error->get_error_code()), esc_html($message), 409);
+				}
+				if (doing_action('woocommerce_store_api_checkout_order_processed') || (doing_action('woocommerce_checkout_order_processed') && defined('WOOCOMMERCE_CHECKOUT') && WOOCOMMERCE_CHECKOUT)) {
+					throw new Exception(esc_html($message));
 				}
 			}
 			public function order_status_changed($order_id) {

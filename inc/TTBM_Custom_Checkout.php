@@ -444,7 +444,10 @@
 				do_action('ttbm_custom_order_created', $order_id, $tour_id);
 				// Free booking — confirm immediately.
 				if ($total <= 0) {
-					$this->finalize_order($order_id, 'publish', 'free');
+					$finalized = $this->finalize_order($order_id, 'publish', 'free', true);
+					if (is_wp_error($finalized)) {
+						return $this->fail_unbooked_order($order_id, $finalized);
+					}
 					return array(
 						'order_id' => $order_id,
 						'order_key' => $order_key,
@@ -455,7 +458,10 @@
 				// pending; the admin confirms manually once the payment arrives.
 				$payment_url = $gateway->get_payment_url($this->payment_args($order_id, $tour_id, $total, $customer, $gateway_id, $order_key));
 				if ($payment_url === null) {
-					$this->finalize_order($order_id, 'pending', $gateway_id);
+					$finalized = $this->finalize_order($order_id, 'pending', $gateway_id, true);
+					if (is_wp_error($finalized)) {
+						return $this->fail_unbooked_order($order_id, $finalized);
+					}
 					return array(
 						'order_id' => $order_id,
 						'order_key' => $order_key,
@@ -617,21 +623,27 @@
 			 * Set the order status and create the ttbm_booking / ttbm_service_booking
 			 * records (idempotent — safe to call again on a replayed return URL).
 			 *
-			 * @param int    $order_id    ttbm_custom_order post ID.
-			 * @param string $post_status pending | processing | publish (completed).
-			 * @param string $gateway_id  Gateway id, or 'free'.
+			 * @param int    $order_id        ttbm_custom_order post ID.
+			 * @param string $post_status     pending | processing | publish (completed).
+			 * @param string $gateway_id      Gateway id, or 'free'.
+			 * @param bool   $check_inventory Re-check the seats before writing them. On for
+			 *                                a checkout that has not taken payment; off for a
+			 *                                paid gateway return and an admin confirming by hand.
+			 * @return true|WP_Error WP_Error (order left unchanged) when the seats were
+			 *                       taken in the meantime or the booking lock was busy.
 			 */
-			public function finalize_order($order_id, $post_status, $gateway_id) {
+			public function finalize_order($order_id, $post_status, $gateway_id, $check_inventory = false) {
+				$created = $this->write_booking_records($order_id, $post_status, $gateway_id, $check_inventory);
+				if (is_wp_error($created)) {
+					return $created;
+				}
 				wp_update_post(array('ID' => $order_id, 'post_status' => $post_status));
 				update_post_meta($order_id, '_ttbm_payment_gateway', $gateway_id);
-				$existing = get_post_meta($order_id, '_ttbm_booking_ids', true);
-				if (!empty($existing)) {
+				if (!$created) {
 					// Bookings already created (e.g. replayed return URL) — only align their status.
 					self::propagate_status($order_id, TTBM_Custom_Order_CPT::booking_status($post_status));
-					return;
+					return true;
 				}
-				$booking_ids = $this->create_booking_records($order_id, TTBM_Custom_Order_CPT::booking_status($post_status), $gateway_id);
-				update_post_meta($order_id, '_ttbm_booking_ids', $booking_ids);
 				// Skipped once TTBM_Custom_Order_Mail is active and listening on
 				// the hook fired immediately below — its templated created/paid
 				// emails replace this bare inline one, never both.
@@ -639,6 +651,63 @@
 					$this->send_order_email($order_id);
 				}
 				do_action('ttbm_custom_order_status_changed', $order_id, $post_status, 'pending');
+				return true;
+			}
+			/**
+			 * Create the order's booking records unless it has them already.
+			 *
+			 * A seat is taken once its record exists, so the records are written,
+			 * after an optional last check of the seats, while holding the booking
+			 * lock (TTBM_Function::acquire_booking_lock()). Another checkout can then
+			 * neither take the same seats between the check and the write nor
+			 * write this order's records a second time.
+			 *
+			 * @return bool|WP_Error true when the records were written now, false
+			 *                       when the order already had them.
+			 */
+			private function write_booking_records($order_id, $post_status, $gateway_id, $check_inventory) {
+				$lock = TTBM_Function::acquire_booking_lock();
+				if (is_wp_error($lock)) {
+					if ($check_inventory) {
+						return $lock;
+					}
+					// A paid or admin-confirmed order is recorded even when the lock is busy.
+					$lock = false;
+				}
+				try {
+					wp_cache_delete($order_id, 'post_meta');
+					if (!empty(get_post_meta($order_id, '_ttbm_booking_ids', true))) {
+						return false;
+					}
+					if ($check_inventory) {
+						$hotel_info = get_post_meta($order_id, '_ttbm_hotel_info', true);
+						$errors = TTBM_Function::validate_booking_inventory(array(array(
+							'tour_id' => (int) get_post_meta($order_id, '_ttbm_tour_id', true),
+							'ticket_info' => (array) get_post_meta($order_id, '_ttbm_ticket_info', true),
+							'hotel_info' => is_array($hotel_info) ? $hotel_info : array(),
+							'date' => (string) get_post_meta($order_id, '_ttbm_date', true),
+						)));
+						if ($errors) {
+							return reset($errors);
+						}
+					}
+					$booking_ids = $this->create_booking_records($order_id, TTBM_Custom_Order_CPT::booking_status($post_status), $gateway_id);
+					update_post_meta($order_id, '_ttbm_booking_ids', $booking_ids);
+					return true;
+				} finally {
+					if (false !== $lock) {
+						TTBM_Function::release_booking_lock();
+					}
+				}
+			}
+			/**
+			 * Mark an order that could not be booked as failed and pass the reason
+			 * on to the customer. The order keeps what was asked for, for the admin.
+			 */
+			private function fail_unbooked_order($order_id, WP_Error $error) {
+				wp_update_post(array('ID' => $order_id, 'post_status' => 'failed'));
+				update_post_meta($order_id, '_ttbm_failure_reason', $error->get_error_message());
+				return $error;
 			}
 			/**
 			 * Port of TTBM_Woocommerce::add_billing_data() + add_extra_service_data(),

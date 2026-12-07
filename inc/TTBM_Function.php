@@ -2260,6 +2260,145 @@
 			}
 			return true;
 		}
+		/**
+		 * Check booking lines against live inventory together, so lines that
+		 * share a departure, a ticket pool or a hotel's rooms count against each
+		 * other. Used for the cart and again, under the booking lock, right
+		 * before a checkout writes its booking rows.
+		 *
+		 * @param array $lines Each line is either a tour booking,
+		 *                     array{tour_id:int, ticket_info:array, hotel_info:array, date:string},
+		 *                     or a hotel-only booking, array{hotel_request:array}
+		 *                     in the shape validate_hotel_room_requests() takes.
+		 * @return WP_Error[] One error per failed check, in the order the checks
+		 *                    ran; empty when everything is still available.
+		 */
+		public static function validate_booking_inventory(array $lines): array {
+			$errors = array();
+			$requested = array();
+			$hotel_requests = array();
+			foreach ($lines as $line) {
+				if (isset($line['hotel_request'])) {
+					$hotel_requests[] = $line['hotel_request'];
+					continue;
+				}
+				$tour_id = (int) ($line['tour_id'] ?? 0);
+				if (!$tour_id) {
+					continue;
+				}
+				$tickets = (array) ($line['ticket_info'] ?? array());
+				if ('hotel' === self::get_tour_type($tour_id)) {
+					$hotel_request = self::hotel_request_from_booking($line['hotel_info'] ?? array(), $tickets);
+					if ($hotel_request) {
+						$hotel_requests[] = $hotel_request;
+					}
+				}
+				// A line with no tickets (extra services only) still books a departure.
+				if (empty($tickets) && 'general' === self::get_tour_type($tour_id)) {
+					$date_check = self::validate_booking_date($tour_id, (string) ($line['date'] ?? ''));
+					if (is_wp_error($date_check)) {
+						$errors[] = $date_check;
+					}
+				}
+				foreach ($tickets as $ticket) {
+					$ticket['ttbm_date'] = $ticket['ttbm_date'] ?? ($line['date'] ?? '');
+					$requested[$tour_id][] = $ticket;
+				}
+			}
+			foreach ($requested as $tour_id => $tickets) {
+				$result = self::validate_ticket_availability($tour_id, $tickets);
+				if (is_wp_error($result)) {
+					$errors[] = $result;
+				}
+			}
+			if (!empty($hotel_requests)) {
+				$result = self::validate_hotel_room_requests($hotel_requests);
+				if (is_wp_error($result)) {
+					$errors[] = $result;
+				}
+			}
+			return $errors;
+		}
+		/** How many acquire_booking_lock() calls this request has not released yet. */
+		private static $booking_lock_depth = 0;
+		/** Whether this request holds the database lock (false when the database has none). */
+		private static $booking_lock_held = false;
+		/**
+		 * Hold the booking lock while a checkout checks seats and writes them.
+		 *
+		 * Seats are counted from the booking rows, so a seat is taken only once
+		 * its row exists. Two checkouts that both checked before either wrote
+		 * would both pass and sell the same seat. Every checkout therefore
+		 * re-checks and writes its rows while holding this lock. It is one lock
+		 * for the whole site because hotel rooms and ticket pools are shared
+		 * across tours and a WooCommerce order can hold several tours.
+		 *
+		 * It is a MySQL / MariaDB named lock: the database releases it by itself
+		 * if the request dies. On a database without named locks the checkout
+		 * carries on without one, as before. Nested calls in one request share
+		 * the lock; every successful call needs its release_booking_lock().
+		 *
+		 * Taking the lock also drops cached booking reads, so the re-check sees
+		 * rows that other requests wrote in the meantime.
+		 *
+		 * @return true|WP_Error WP_Error when other checkouts kept the lock past
+		 *                       the timeout (`ttbm_booking_lock_timeout`, seconds).
+		 */
+		public static function acquire_booking_lock() {
+			if (self::$booking_lock_depth > 0) {
+				self::$booking_lock_depth++;
+				self::refresh_booking_reads();
+				return true;
+			}
+			global $wpdb;
+			// Under replication (HyperDB, LudicrousDB) the lock and the re-check must use the primary.
+			if (method_exists($wpdb, 'send_reads_to_masters')) {
+				$wpdb->send_reads_to_masters();
+			}
+			$timeout = max(0, (int) apply_filters('ttbm_booking_lock_timeout', 10));
+			$suppress = $wpdb->suppress_errors(true);
+			$got = $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', self::booking_lock_name(), $timeout));
+			$wpdb->suppress_errors($suppress);
+			// '1' = held, '0' = still held by another request after the timeout, null = no named locks.
+			if (null !== $got && '1' !== (string) $got) {
+				return new WP_Error('ttbm_booking_busy', esc_html__('Many bookings are being made right now. Please try again in a moment.', 'tour-booking-manager'));
+			}
+			self::$booking_lock_depth = 1;
+			self::$booking_lock_held = null !== $got;
+			self::refresh_booking_reads();
+			return true;
+		}
+		/** Release one successful acquire_booking_lock(). */
+		public static function release_booking_lock(): void {
+			if (self::$booking_lock_depth < 1) {
+				return;
+			}
+			self::$booking_lock_depth--;
+			if (self::$booking_lock_depth > 0) {
+				return;
+			}
+			if (self::$booking_lock_held) {
+				global $wpdb;
+				$suppress = $wpdb->suppress_errors(true);
+				$wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::booking_lock_name()));
+				$wpdb->suppress_errors($suppress);
+			}
+			self::$booking_lock_held = false;
+		}
+		/** Named locks are server-wide, so the name carries this site's database and table prefix. */
+		private static function booking_lock_name(): string {
+			global $wpdb;
+			return 'ttbm_booking_' . md5((defined('DB_NAME') ? DB_NAME : '') . '|' . $wpdb->prefix);
+		}
+		/**
+		 * Make the next availability reads go to the database. WP_Query caches
+		 * the booking queries for this request under the posts `last_changed`
+		 * salt, which rows written by other requests do not change here.
+		 */
+		private static function refresh_booking_reads(): void {
+			wp_cache_set_posts_last_changed();
+			self::flush_booking_request_cache();
+		}
 		
 		public static function get_stock_status($available_qty, $total_capacity) {
 			if ($available_qty <= 0) {

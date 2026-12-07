@@ -31,6 +31,14 @@
 				add_filter('woocommerce_cart_item_is_purchasable', [$this, 'filter_cart_item_is_purchasable'], 10, 4);
 				add_action('woocommerce_check_cart_items', [$this, 'validate_cart_hotel_bookings'], 20);
 			}
+			private static function is_readable_hotel(int $hotel_id): bool {
+				if (!$hotel_id || 'ttbm_hotel' !== get_post_type($hotel_id)) {
+					return false;
+				}
+				$status = get_post_status($hotel_id);
+				$readable = ('publish' === $status) || ('private' === $status && current_user_can('read_post', $hotel_id));
+				return $readable && !post_password_required($hotel_id);
+			}
 			private static function parse_date_range($date_range) {
 				$parsed = TTBM_Global_Function::parse_date_range_string( $date_range );
 				if ( ! $parsed ) {
@@ -54,6 +62,12 @@
 				$date_info = self::parse_date_range($date_range);
 				if (!$date_info || !is_array($room_data_info)) {
 					return new WP_Error('invalid_booking_request', __('Invalid booking request.', 'tour-booking-manager'));
+				}
+				/* The date picker only offers future dates; a crafted or stale request
+				   must not book a stay that has already started. Checked here, at
+				   booking time, not when a paid order is processed later. */
+				if ($date_info['check_in'] < current_time('Y-m-d')) {
+					return new WP_Error('ttbm_past_check_in', __('The check-in date has already passed. Please choose new dates.', 'tour-booking-manager'));
 				}
 
 				$available_rooms = TTBM_Global_Function::ttbm_get_full_room_ticket_info($hotel_id, $date_info['check_in'], $date_info['check_out']);
@@ -502,6 +516,9 @@
 					die;
 				}
 				$hotel_id = isset($_REQUEST['hotel_id']) ? absint(wp_unslash($_REQUEST['hotel_id'])) : 0;
+				if (!self::is_readable_hotel($hotel_id)) {
+					wp_send_json_error(['message' => __('Hotel not found.', 'tour-booking-manager')], 403);
+				}
 				$date_range = isset($_REQUEST['date_range']) ? sanitize_text_field(wp_unslash($_REQUEST['date_range'])) : '';
 				$date = TTBM_Global_Function::parse_date_range_string( $date_range );
 				if ( ! $date ) {
@@ -511,7 +528,7 @@
 				$start_date = $date[0];
 				$end_date   = $date[1];
 				do_action('ttbm_hotel_booking_panel', $start_date, $end_date, $hotel_id);
-				die();
+				wp_die();
 			}
 			public function ttbm_hotel_room_booking() {
 				if (!isset($_POST['nonce']) || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'ttbm_frontend_nonce' ) ) {
@@ -520,6 +537,9 @@
 				}
 
 				$hotel_id = isset($_REQUEST['hotel_id']) ? absint(wp_unslash($_REQUEST['hotel_id'])) : 0;
+				if (!self::is_readable_hotel($hotel_id)) {
+					wp_send_json_error(['message' => __('Hotel not found.', 'tour-booking-manager')], 403);
+				}
 				$date_range = isset($_REQUEST['date_range']) ? sanitize_text_field(wp_unslash($_REQUEST['date_range'])) : '';
 				$room_data_info = isset($_REQUEST['room_data_info']) ? json_decode(wp_unslash($_REQUEST['room_data_info']), true) : [];
 				$booking_request = self::build_hotel_booking_request($hotel_id, $date_range, $room_data_info);

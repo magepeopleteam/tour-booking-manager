@@ -17,6 +17,14 @@
 			    add_action('wp_ajax_nopriv_get_ticket_availability', array($this, 'get_ticket_availability'));
 				add_action('ttbm_booking_panel', array($this, 'booking_panel'), 10, 4);
 			}
+			private function is_readable_post(int $post_id, string $expected_post_type): bool {
+				if (!$post_id || get_post_type($post_id) !== $expected_post_type) {
+					return false;
+				}
+				$status = get_post_status($post_id);
+				$readable = ('publish' === $status) || ('private' === $status && current_user_can('read_post', $post_id));
+				return $readable && !post_password_required($post_id);
+			}
 			private function normalize_tour_date($tour_id, $date): string {
 				$date = str_replace('/', '-', (string)$date);
 				if (!$date || strtotime($date) === false) {
@@ -44,11 +52,14 @@
 					wp_send_json_error(['message' => 'Invalid nonce']);
 					die;
 				}
-				$tour_id = isset($_REQUEST['tour_id']) ? sanitize_text_field(wp_unslash($_REQUEST['tour_id'])) : '';
-				$hotel_id = isset($_REQUEST['hotel_id']) ? sanitize_text_field(wp_unslash($_REQUEST['hotel_id'])) : '';
+				$tour_id = isset($_REQUEST['tour_id']) ? absint(wp_unslash($_REQUEST['tour_id'])) : 0;
+				$hotel_id = isset($_REQUEST['hotel_id']) ? absint(wp_unslash($_REQUEST['hotel_id'])) : 0;
+				if (!$this->is_readable_post($tour_id, TTBM_Function::get_cpt_name()) || ($hotel_id && !$this->is_readable_post($hotel_id, 'ttbm_hotel'))) {
+					wp_send_json_error(['message' => esc_html__('Tour not found.', 'tour-booking-manager')], 403);
+				}
 				$date = isset($_REQUEST['tour_date']) ? sanitize_text_field(wp_unslash($_REQUEST['tour_date'])) : '';
 				$date = $this->normalize_tour_date($tour_id, $date);
-				do_action('ttbm_booking_panel', $tour_id, $date, $hotel_id);
+				do_action('ttbm_booking_panel', $tour_id, $date, $hotel_id ?: '');
 				die();
 			}
 			/**
@@ -63,8 +74,8 @@
 				$tour_id = isset($_POST['tour_id']) ? absint($_POST['tour_id']) : 0;
 				$date = isset($_POST['tour_date']) ? sanitize_text_field(wp_unslash($_POST['tour_date'])) : '';
 				$timestamp = $date ? strtotime(str_replace('/', '-', $date)) : false;
-				if (!$tour_id || !$timestamp || get_post_type($tour_id) !== TTBM_Function::get_cpt_name()) {
-					die();
+				if (!$this->is_readable_post($tour_id, TTBM_Function::get_cpt_name()) || !$timestamp) {
+					wp_die('', '', array('response' => 403));
 				}
 				$date = gmdate('Y-m-d', $timestamp);
 				TTBM_Layout::render_time_slots($tour_id, $date, TTBM_Function::get_time($tour_id, $date));
@@ -75,7 +86,10 @@
 					wp_send_json_error(['message' => 'Invalid nonce']);
 					die;
 				}
-				$tour_id = isset($_REQUEST['tour_id']) ? sanitize_text_field(wp_unslash($_REQUEST['tour_id'])) : '';
+				$tour_id = isset($_REQUEST['tour_id']) ? absint(wp_unslash($_REQUEST['tour_id'])) : 0;
+				if (!$this->is_readable_post($tour_id, TTBM_Function::get_cpt_name())) {
+					wp_send_json_error(['message' => esc_html__('Tour not found.', 'tour-booking-manager')], 403);
+				}
 				$date = isset($_REQUEST['tour_date']) ? sanitize_text_field(wp_unslash($_REQUEST['tour_date'])) : '';
 				$date = $this->normalize_tour_date($tour_id, $date);
 				echo esc_html(TTBM_Function::get_total_available($tour_id, $date));
@@ -89,11 +103,14 @@
 
 				$tour_id = isset($_REQUEST['tour_id']) ? absint(wp_unslash($_REQUEST['tour_id'])) : 0;
 				$hotel_id = isset($_REQUEST['hotel_id']) ? absint(wp_unslash($_REQUEST['hotel_id'])) : 0;
+				if (!$this->is_readable_post($tour_id, TTBM_Function::get_cpt_name()) || !$this->is_readable_post($hotel_id, 'ttbm_hotel')) {
+					wp_die('', '', array('response' => 403));
+				}
 				$date_range = isset($_REQUEST['date_range']) ? sanitize_text_field(wp_unslash($_REQUEST['date_range'])) : '';
 				$date = TTBM_Global_Function::parse_date_range_string($date_range);
 				$assigned_hotels = $tour_id ? TTBM_Function::get_hotel_list($tour_id) : array();
 				$assigned_hotels = is_array($assigned_hotels) ? array_map('absint', $assigned_hotels) : array();
-				if (!$tour_id || !$hotel_id || !$date || !in_array($hotel_id, $assigned_hotels, true)) {
+				if (!$date || !in_array($hotel_id, $assigned_hotels, true)) {
 					?>
 					<div class="ttbm_hotel_no_rooms dLayout allCenter _mT_bgWarning" data-placeholder>
 						<h3 class="textWhite"><?php esc_html_e('Please select valid hotel dates.', 'tour-booking-manager'); ?></h3>
@@ -111,12 +128,12 @@
 				die;
 			}
 			
-			$tour_id = isset($_REQUEST['tour_id']) ? intval($_REQUEST['tour_id']) : 0;
+			$tour_id = isset($_REQUEST['tour_id']) ? absint($_REQUEST['tour_id']) : 0;
 			$tour_date = isset($_REQUEST['tour_date']) ? sanitize_text_field($_REQUEST['tour_date']) : '';
 			$tour_time = isset($_REQUEST['tour_time']) ? sanitize_text_field($_REQUEST['tour_time']) : '';
 			
-			if (!$tour_id) {
-				wp_send_json_error(['message' => 'Invalid tour ID']);
+			if (!$this->is_readable_post($tour_id, TTBM_Function::get_cpt_name())) {
+				wp_send_json_error(['message' => 'Invalid tour ID'], 403);
 				die;
 			}
 

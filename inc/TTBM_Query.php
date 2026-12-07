@@ -132,6 +132,7 @@
                 ) : '';
 				$args = array(
 					'post_type' => array(TTBM_Function::get_cpt_name()),
+					'post_status' => 'publish',
 					'paged' => $paged,
 					'posts_per_page' => $show,
 					'order' => $sort,
@@ -271,6 +272,7 @@
 				) : '';
 				$args = array(
 					'post_type' => array(TTBM_Function::get_cpt_name()),
+					'post_status' => 'publish',
 					'paged' => $paged,
 					'posts_per_page' => $show,
 					'order' => $sort,
@@ -431,6 +433,7 @@
 				) : '';
 				$args = array(
 					'post_type' => array(TTBM_Function::get_cpt_name()),
+					'post_status' => 'publish',
 					'posts_per_page' => -1,
 					'order' => 'ASC',
 					'orderby' => 'meta_value',
@@ -439,6 +442,7 @@
 						$expire_filter
 					)
 				);
+				$args = self::with_private_tours($args);
 				if ($status == 'active') {
 					return TTBM_Function::get_active_tours($args);
 				}

@@ -1069,6 +1069,28 @@
 				return preg_replace('/[{}()<>+ ]/', '_', $name) . '_' . $tour_id;
 			}
 
+			/** Saved ticket rows of a tour, keyed by ticket name. */
+			private function stored_ticket_rows(int $tour_id): array {
+				$rows = array();
+				foreach ((array) get_post_meta($tour_id, 'ttbm_ticket_type', true) as $row) {
+					if (is_array($row) && isset($row['ticket_type_name']) && is_scalar($row['ticket_type_name'])) {
+						$rows[(string) $row['ticket_type_name']] = $row;
+					}
+				}
+				return $rows;
+			}
+			/**
+			 * Whether this save would make a ticket free that is not free already.
+			 * Only users allowed by TTBM_Function::user_can_set_free_price() may;
+			 * anyone else keeps an existing free ticket as it is.
+			 */
+			private function is_new_free_ticket(array $stored_rows, string $name, $price, $sale_price): bool {
+				if (!TTBM_Function::is_free_price_pair($price, $sale_price) || TTBM_Function::user_can_set_free_price()) {
+					return false;
+				}
+				$stored = $stored_rows[$name] ?? null;
+				return !(is_array($stored) && TTBM_Function::is_free_price_pair($stored['ticket_type_price'] ?? '', $stored['sale_price'] ?? ''));
+			}
 			private function validate_ticket_fields(int $tour_id): ?string {
 				$registration = isset($_POST['ttbm_display_registration']) && sanitize_text_field(wp_unslash($_POST['ttbm_display_registration'])) ? 'on' : 'off';
 				if ($registration !== 'on') {
@@ -1082,9 +1104,11 @@
 				$names         = isset($_POST['ticket_type_name']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['ticket_type_name'])) : array();
 				$hidden_texts  = isset($_POST['ttbm_hidden_ticket_text']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['ttbm_hidden_ticket_text'])) : array();
 				$ticket_price  = isset($_POST['ticket_type_price']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['ticket_type_price'])) : array();
+				$sale_prices   = isset($_POST['ticket_type_sale_price']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['ticket_type_sale_price'])) : array();
 				$qty           = isset($_POST['ticket_type_qty']) ? array_map('sanitize_text_field', wp_unslash((array) $_POST['ticket_type_qty'])) : array();
 				$row_count     = max(count($names), count($hidden_texts), count($ticket_price), count($qty));
 				$has_complete  = false;
+				$stored_rows   = $this->stored_ticket_rows($tour_id);
 
 				for ($index = 0; $index < $row_count; $index++) {
 					$name     = trim($names[ $index ] ?? '');
@@ -1133,6 +1157,14 @@
 						return sprintf(
 							/* translators: %d: row number */
 							__('Ticket type row %d: Capacity must be a valid number.', 'tour-booking-manager'),
+							$index + 1
+						);
+					}
+
+					if ($this->is_new_free_ticket($stored_rows, $name, $price, $sale_prices[ $index ] ?? '')) {
+						return sprintf(
+							/* translators: %d: row number */
+							__('Ticket type row %d: only a store manager can make a ticket free. Enter a price above zero.', 'tour-booking-manager'),
 							$index + 1
 						);
 					}
@@ -1696,6 +1728,7 @@
 					$rsv = apply_filters('ttbm_ticket_type_resv_qty', $rsv, $tour_id);
 					$qty_type = isset($_POST['ticket_type_qty_type']) ? array_map('sanitize_text_field', wp_unslash($_POST['ticket_type_qty_type'])) : [];
 					$description = isset($_POST['ticket_type_description']) ? array_map('sanitize_text_field', wp_unslash($_POST['ticket_type_description'])) : [];
+					$stored_rows = $this->stored_ticket_rows($tour_id);
 					$count = count($names);
 					for ($i = 0; $i < $count; $i++) {
 						$price_value = trim($ticket_price[ $i ] ?? '');
@@ -1708,7 +1741,18 @@
 							if ($capacity_value === '') {
 								$capacity_value = 0;
 							}
-							
+							/* Keep the saved prices rather than store a free ticket this
+							   user may not create; a new row cannot start free. The
+							   validation message is set in validate_ticket_fields(). */
+							if ($this->is_new_free_ticket($stored_rows, $names[$i], $price_value, $sale_price[$i] ?? '')) {
+								$stored = $stored_rows[$names[$i]] ?? null;
+								if (!is_array($stored)) {
+									continue;
+								}
+								$ticket_price[$i] = (string) ($stored['ticket_type_price'] ?? '');
+								$sale_price[$i] = (string) ($stored['sale_price'] ?? '');
+							}
+
 							$new_ticket_type[$i]['ticket_type_icon'] = $icon[$i] ?? '';
 							$new_ticket_type[$i]['ticket_type_name'] = $names[$i];
 							$new_ticket_type[$i]['ticket_type_price'] = $ticket_price[$i];

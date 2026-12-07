@@ -818,25 +818,81 @@
                 while ($query->have_posts()) {
                     $query->the_post();
                     $post_id = get_the_ID();
+                    // A cancelled, refunded, failed, trashed or deleted order no longer holds its rooms.
+                    if (!self::hotel_booking_holds_inventory($post_id)) {
+                        continue;
+                    }
                     $room_info = get_post_meta($post_id, '_ttbm_hotel_booking_room_info', true);
                     if (empty($room_info)) {
                         continue;
                     }
                     $room_info = maybe_unserialize($room_info);
+                    if (!is_array($room_info)) {
+                        continue;
+                    }
 
                     foreach ($room_info as $room_type => $data) {
                         $clean_key = preg_replace('/[^A-Za-z0-9]/', '', $room_type);
                         $bookings[] = [
                             'room_type'    => $clean_key,
+                            // The real room name, when the record stores one: the
+                            // ASCII-only key above is empty for non-Latin names.
+                            'room_name'    => is_array($data) && isset($data['name']) && is_scalar($data['name']) ? (string) $data['name'] : '',
                             'check_in'     => $check_in,
                             'check_out'    => $check_out,
-                            'rooms_booked' => isset($data['quantity']) ? intval($data['quantity']) : 0,
+                            'rooms_booked' => is_array($data) && isset($data['quantity']) ? intval($data['quantity']) : 0,
                         ];
                     }
                 }
                 wp_reset_postdata();
 
                 return $bookings;
+            }
+            /**
+             * Whether a hotel booking record still holds its rooms.
+             *
+             * Records are written when the order is placed (tour + hotel) or paid
+             * (hotel only) and were never updated afterwards, so a cancelled or
+             * refunded order kept its rooms for good. The order's current status
+             * decides instead, with the same statuses that hold tour seats. A
+             * record with no order (entered by hand) keeps its rooms, and so does
+             * one whose order cannot be looked up because WooCommerce is off.
+             */
+            public static function hotel_booking_holds_inventory($booking_id): bool {
+                $order_id = absint(get_post_meta($booking_id, '_ttbm_hotel_booking_order_id', true));
+                if (!$order_id) {
+                    return true;
+                }
+                if ('ttbm_custom_order' === get_post_type($order_id)) {
+                    $status = (string) get_post_status($order_id);
+                    $status = 'publish' === $status ? 'completed' : $status;
+                } elseif (function_exists('wc_get_order')) {
+                    $order = wc_get_order($order_id);
+                    if (!$order) {
+                        return false; // The order was deleted.
+                    }
+                    $status = $order->get_status();
+                } else {
+                    return true;
+                }
+                $statuses = class_exists('TTBM_Function')
+                    ? TTBM_Function::get_inventory_order_statuses()
+                    : array('pending', 'on-hold', 'processing', 'completed');
+                return in_array($status, $statuses, true);
+            }
+            /**
+             * Comparable key for a hotel room name: letters and digits in any
+             * script, everything else dropped. The older ASCII-only key turned every
+             * non-Latin name into "" and every accented one into something no room
+             * matched, so those rooms were never counted as booked.
+             */
+            public static function hotel_room_name_key($name): string {
+                $name = is_scalar($name) ? (string) $name : '';
+                $key = preg_replace('/[^\p{L}\p{N}]+/u', '', $name);
+                if (!is_string($key)) {
+                    $key = preg_replace('/[^A-Za-z0-9]/', '', $name);
+                }
+                return (string) $key;
             }
 
 
@@ -853,11 +909,17 @@
 					foreach ($room_details as $room) {
 						$room_name_raw = $room['ttbm_hotel_room_name'];
 						$room_name = str_replace(' ', '', $room_name_raw); // Remove spaces
+						$room_name_key = self::hotel_room_name_key($room_name_raw);
+						// Records key rooms by the ASCII-only name (see get_hotel_bookings()).
+						$room_legacy_key = preg_replace('/[^A-Za-z0-9]/', '', (string) $room_name_raw);
 						$total_rooms = isset($room['ttbm_hotel_room_qty']) ? (int)$room['ttbm_hotel_room_qty'] : 0;
 						$booked = 0;
 						foreach ($bookings as $booking) {
+							$same_room = ($booking['room_name'] ?? '') !== ''
+								? self::hotel_room_name_key($booking['room_name']) === $room_name_key
+								: ($booking['room_type'] !== '' && $booking['room_type'] === $room_legacy_key);
 							if (
-								$booking['room_type'] === $room_name &&
+								$same_room &&
 								$booking['check_out'] > $check_in &&
 								$booking['check_in'] < $check_out
 							) {
@@ -896,6 +958,56 @@
 					];
 				}
 //				update_post_meta($hotel_id, 'ttbm_hotel_bookings', $bookings);
+			}
+			//***********************************//
+			/**
+			 * Whether a shortcode tag is one of this plugin's: [ttbm-*], [travel-*], [wptravelly-*].
+			 *
+			 * @param mixed $tag Shortcode tag.
+			 * @return bool
+			 */
+			public static function is_ttbm_shortcode_tag($tag): bool {
+				if (!is_string($tag) || '' === $tag) {
+					return false;
+				}
+				foreach (array('ttbm-', 'travel-', 'wptravelly-') as $prefix) {
+					if (0 === strpos($tag, $prefix)) {
+						return true;
+					}
+				}
+				return false;
+			}
+			/**
+			 * Whether $content contains a registered TTBM shortcode that WordPress
+			 * will actually run.
+			 *
+			 * Uses WordPress's own shortcode parser on the registered TTBM tags, rather
+			 * than a raw "[ttbm-" substring, so text that only looks like a shortcode
+			 * (or an escaped [[ttbm-...]]) does not load the front-end bundle.
+			 *
+			 * @param mixed $content Post content or builder data.
+			 * @return bool
+			 */
+			public static function content_has_ttbm_shortcode($content): bool {
+				global $shortcode_tags;
+				if (!is_string($content) || false === strpos($content, '[') || empty($shortcode_tags) || !is_array($shortcode_tags)) {
+					return false;
+				}
+				$tags = array_values(array_filter(array_keys($shortcode_tags), array(__CLASS__, 'is_ttbm_shortcode_tag')));
+				if (empty($tags)) {
+					return false;
+				}
+				if (!preg_match_all('/' . get_shortcode_regex($tags) . '/', $content, $matches, PREG_SET_ORDER)) {
+					return false;
+				}
+				foreach ($matches as $shortcode) {
+					// [[tag]] is an escaped shortcode: WordPress prints it as text.
+					if ('[' === $shortcode[1] && ']' === $shortcode[6]) {
+						continue;
+					}
+					return true;
+				}
+				return false;
 			}
 		}
 		new TTBM_Global_Function();

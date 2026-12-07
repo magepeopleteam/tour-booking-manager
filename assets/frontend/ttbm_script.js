@@ -379,8 +379,11 @@ window.ttbmT = window.ttbmT || function (key, fallback) {
 			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
 		}).addTo(osmMap);
 	
-		// Optional: Add a marker at the specified location
-		L.marker([lati, longdi]).addTo(osmMap).bindPopup(location);
+		// Optional: Add a marker at the specified location. Leaflet renders a
+		// string popup as HTML, so the data-location label goes in as text.
+		var popupLabel = document.createElement('span');
+		popupLabel.textContent = location;
+		L.marker([lati, longdi]).addTo(osmMap).bindPopup(popupLabel);
 	}
 	
 

@@ -5,7 +5,7 @@ Tags: tour booking, travel agency, travel booking, tour operator, hotel booking
 Requires at least: 4.4.0
 Tested up to: 7.0
 Requires PHP: 7.0
-Stable tag: 2.3.18
+Stable tag: 2.3.19
 License: GPL v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -231,6 +231,9 @@ Use the [WordPress.org support forum](https://wordpress.org/support/plugin/tour-
 
 
 == Changelog ==
+= 2.3.19 – 7 December 2026 =
+* Fix: Stop two checkouts from selling the same seat.
+
 = 2.3.18 – 5 December 2026 =
 * Security: The tour and hotel search date pickers attach only to the plugin's own date fields, and the bundled date range picker no longer reads its HTML template, container, labels or ranges from an element's `data-*` attributes, so a Contributor can no longer run script through post content. The front-end scripts load only for registered plugin shortcodes. Thanks to AndrewN for reporting this issue.
 * New: Setting to hide the booking date cards and show only the calendar.

@@ -112,11 +112,16 @@
 					$availability = $timewise_stock
 						? TTBM_Function::get_timewise_slot_availability( $tour_id, $base_date, $slot_time )
 						: array( 'enabled' => false );
+					$slot_value = gmdate( 'Y-m-d H:i', $slot_timestamp );
 					$slots[] = array(
-						'value'     => gmdate( 'Y-m-d H:i', $slot_timestamp ),
+						'value'     => $slot_value,
 						'label'     => $slot_label,
-						/* false = this slot has no cap of its own; render it exactly as before. */
-						'available' => ! empty( $availability['enabled'] ) ? (int) $availability['available'] : false,
+						/*
+						 * false = this slot has no cap of its own; render it exactly as before.
+						 * Otherwise read the seat count the ticket table and checkout use, not the
+						 * raw slot pool: a later filter (PRO's date Capacity Override) can change it.
+						 */
+						'available' => ! empty( $availability['enabled'] ) ? max( 0, (int) TTBM_Function::get_total_available( $tour_id, $slot_value ) ) : false,
 					);
 				}
 				if ( empty( $slots ) ) {

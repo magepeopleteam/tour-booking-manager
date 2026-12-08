@@ -263,6 +263,32 @@ function ttbm_alert($this, attr = 'alert') {
         });
     });
 }(jQuery));
+//====================================================================Safe navigation=================//
+/**
+ * Return a [data-href] value as an absolute http(s) URL, or '' when it uses any
+ * other scheme. The value can come from post content, so a javascript:, data:
+ * or vbscript: URL must never reach window.location. The URL parser (not a
+ * regex) decides the scheme, so whitespace or control-character tricks such as
+ * "java\tscript:" are normalised before the check.
+ */
+function ttbm_safe_href(href) {
+    if (href === undefined || href === null) {
+        return '';
+    }
+    href = String(href).trim();
+    if (!href) {
+        return '';
+    }
+    try {
+        let url = new URL(href, window.location.href);
+        if (url.protocol === 'http:' || url.protocol === 'https:') {
+            return url.href;
+        }
+    } catch (error) {
+        return '';
+    }
+    return '';
+}
 //====================================================================Load Bg Image=================//
 function ttbm_normalize_bg_url(bg_url) {
     if (!bg_url || bg_url.width === 0 || bg_url === 'undefined') {
@@ -583,7 +609,7 @@ function ttbm_resize_bg_image_area(target, bg_url) {
     });
     $(document).on('click', 'div.ttbm_style [data-href]', function (e) {
         if ($(e.target).closest('.ttbm-gc-wishlist').length) return;
-        let href = $(this).data('href');
+        let href = ttbm_safe_href($(this).data('href'));
         if (href) {
             window.location.href = href;
         }
@@ -691,7 +717,7 @@ function ttbm_resize_bg_image_area(target, bg_url) {
     });
     // Handle click events for cart bg_image_area
     $(document).on('click', '.bg_image_area[data-href]:not(.ttbm_style .bg_image_area)', function () {
-        let href = $(this).data('href');
+        let href = ttbm_safe_href($(this).data('href'));
         if (href) {
             window.location.href = href;
         }
@@ -734,18 +760,25 @@ function ttbm_content_icon_change(currentTarget) {
         currentTarget.find('[data-icon]').toggleClass(closeIcon).toggleClass(openIcon);
     }
 }
+/**
+ * Toggle the [data-text] label between data-open-text and data-close-text.
+ * Both attributes are plain-text labels and can come from post content, so
+ * they are read raw and written with .text(): markup in them is shown as
+ * text and never becomes live DOM.
+ */
 function ttbm_content_text_change(currentTarget) {
-    let openText = currentTarget.data('open-text');
+    let openText = currentTarget.attr('data-open-text');
     openText = openText ? openText.toString() : '';
-    let closeText = currentTarget.data('close-text');
-    closeText = closeText ? closeText : '';
+    let closeText = currentTarget.attr('data-close-text');
+    closeText = closeText ? closeText.toString() : '';
     if (openText || closeText) {
-        let text = currentTarget.find('[data-text]').html();
-        text = text ? text.toString() : ''
+        let textTarget = currentTarget.find('[data-text]');
+        let text = textTarget.first().text();
+        text = text ? text.toString() : '';
         if (text !== openText) {
-            currentTarget.find('[data-text]').html(openText);
+            textTarget.text(openText);
         } else {
-            currentTarget.find('[data-text]').html(closeText);
+            textTarget.text(closeText);
         }
     }
 }
@@ -782,10 +815,17 @@ function ttbm_all_content_change($this) {
     $(document).on('click', '.ttbm_style .ttbm_load_more_text_area [data-read]', function (e) {
         e.stopPropagation();
         let parent = $(this).closest('.ttbm_load_more_text_area');
-        let open_text = parent.find('[data-read-open]').html();
-        let close_text = parent.find('[data-read-close]').html();
-        parent.find('[data-read-close]').html(open_text);
-        parent.find('[data-read-open]').html(close_text);
+        // Swap the short and full text by moving the existing nodes between the
+        // two spans. Nothing is serialised and re-parsed with .html(), so the
+        // markup the plugin rendered is the only markup that is ever shown.
+        let read_open = parent.find('[data-read-open]').first();
+        let read_close = parent.find('[data-read-close]').first();
+        if (read_open.length && read_close.length) {
+            let open_nodes = read_open.contents().detach();
+            let close_nodes = read_close.contents().detach();
+            read_close.append(open_nodes);
+            read_open.append(close_nodes);
+        }
         ttbm_content_text_change($(this));
     });
     $(document).on('click', '.ttbm_style [data-all-change]', function () {
@@ -804,11 +844,14 @@ function ttbm_all_content_change($this) {
         ttbm_content_input_value_change($(this));
     });
     $(document).on('keyup change', '.ttbm_style [data-input-text]', function () {
+        // The mirrored value is a typed (or data-value supplied) label: write it
+        // as text, and match the mirror by attribute value instead of building a
+        // selector out of the attribute.
         let input_value = $(this).val();
-        let input_id = $(this).data('input-text');
-        $("[data-input-change='" + input_id + "']").each(function () {
-            $(this).html(input_value);
-        });
+        let input_id = $(this).attr('data-input-text');
+        $('[data-input-change]').filter(function () {
+            return $(this).attr('data-input-change') === input_id;
+        }).text(input_value);
     });
     $(document).on('keyup change', '.ttbm_style [data-target-same-input]', function () {
         let input_value = $(this).val();
@@ -1235,7 +1278,15 @@ function ttbm_sticky_management() {
     function collapse_close_inside(currentTarget) {
         let parent_target_close = currentTarget.data('collapse-close-inside');
         if (parent_target_close) {
-            $(parent_target_close).find('[data-collapse]').each(function () {
+            // The attribute names a selector. $(document).find() only ever reads
+            // it as one, where $() would build elements from an HTML string.
+            let close_scope;
+            try {
+                close_scope = $(document).find(String(parent_target_close));
+            } catch (error) {
+                close_scope = $();
+            }
+            close_scope.find('[data-collapse]').each(function () {
                 if ($(this).hasClass('mActive')) {
                     let collapse_id = $(this).data('collapse');
                     let target_collapse = $('[data-collapse-target="' + collapse_id + '"]');

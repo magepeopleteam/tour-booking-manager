@@ -20,8 +20,12 @@ set_error_handler(static function ($severity, $message, $file, $line) use ($ttbm
 	}
 	return false;
 });
-define('TTBM_PLUGIN_DIR', $ttbm_test_root);
-define('TTBM_PLUGIN_DIR_PRO', $ttbm_test_pro);
+if (!defined('TTBM_PLUGIN_DIR')) {
+	define('TTBM_PLUGIN_DIR', $ttbm_test_root);
+}
+if (!defined('TTBM_PLUGIN_DIR_PRO')) {
+	define('TTBM_PLUGIN_DIR_PRO', $ttbm_test_pro);
+}
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
 require_once dirname($ttbm_test_root) . '/woocommerce/includes/wc-formatting-functions.php';
 require_once $ttbm_test_root . '/inc/TTBM_Global_Function.php';

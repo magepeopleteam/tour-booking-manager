@@ -231,9 +231,8 @@ Use the [WordPress.org support forum](https://wordpress.org/support/plugin/tour-
 
 
 == Changelog ==
-= 2.3.20 – 7 December 2026 =
-* Security: Tab and "Load More" labels are written as plain text, mirrored field values are no longer inserted as HTML, collapse targets are read only as selectors, and clickable cards follow only http(s) links, so `data-*` attributes in post content can no longer run script when a Contributor's post is viewed or previewed. Thanks to AndrewN for reporting this issue.
-* Fix: Toggle labels whose translation contains "&" now switch between their open and close text.
+= 2.3.20 – 8 December 2026 =
+* Security Optimized
 
 = 2.3.19 – 7 December 2026 =
 * Fix: Stop two checkouts from selling the same seat.

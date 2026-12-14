@@ -294,8 +294,11 @@ function ttbm_partial_payment_job(parent, total) {
     }
 }
 
+// Ticket rows (default table) and ticket cards (Smart theme) both carry the shared-pool data.
+var TTBM_SHARED_TICKET_ROW = '.ttbm_ticket_row, .ttbm_smart_ticket_card';
+
 function ttbmGetSharedCapacityRows(parent) {
-    return parent.find('.ttbm_ticket_row[data-shared-capacity-enabled="1"]');
+    return parent.find(TTBM_SHARED_TICKET_ROW).filter('[data-shared-capacity-enabled="1"]');
 }
 
 function ttbmGetSharedCapacityAvailable(parent) {
@@ -325,7 +328,7 @@ function ttbmGetSharedSelectedQty(parent, currentRow) {
 }
 
 function ttbmConstrainSharedCapacity(target, value, parent) {
-    let row = target.closest('.ttbm_ticket_row');
+    let row = target.closest(TTBM_SHARED_TICKET_ROW);
     if (!row.length || row.attr('data-shared-capacity-enabled') !== '1') {
         return value;
     }

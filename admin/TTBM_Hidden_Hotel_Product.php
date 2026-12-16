@@ -84,6 +84,51 @@ if (!class_exists('TTBM_Hidden_Hotel_Product')) {
             $loop = new WP_Query($args);
             return $loop->post_count;
         }
+        /**
+         * The hotel's own hidden product, found by its back-link (link_ttbm_id), or 0.
+         */
+        private function find_hidden_wc_product_id($post_id): int {
+            $product_ids = get_posts(
+                array(
+                    'post_type'              => 'product',
+                    'post_status'            => 'any',
+                    'posts_per_page'         => 1,
+                    'fields'                 => 'ids',
+                    'no_found_rows'          => true,
+                    'update_post_meta_cache' => false,
+                    'update_post_term_cache' => false,
+                    'meta_query'             => array(
+                        array(
+                            'key'     => 'link_ttbm_id',
+                            'value'   => $post_id,
+                            'compare' => '=',
+                        ),
+                    ),
+                )
+            );
+            return !empty($product_ids) ? (int) $product_ids[0] : 0;
+        }
+        /**
+         * The product this hotel may sync, or 0.
+         *
+         * link_wc_product is plain post meta on the hotel, so it is accepted only when it
+         * names a product that points back at this hotel (link_ttbm_id); otherwise the
+         * hotel's own hidden product is used. Same rule as the tour handler.
+         */
+        private function resolve_linked_product_id($post_id): int {
+            $product_id = (int) TTBM_Global_Function::get_post_info($post_id, 'link_wc_product', 0);
+            if ($product_id > 0 && 'product' === get_post_type($product_id)) {
+                $linked_hotel_id = (int) TTBM_Global_Function::get_post_info($product_id, 'link_ttbm_id', 0);
+                if ($linked_hotel_id === (int) $post_id) {
+                    return $product_id;
+                }
+            }
+            $product_id = $this->find_hidden_wc_product_id($post_id);
+            if ($product_id > 0) {
+                update_post_meta($post_id, 'link_wc_product', $product_id);
+            }
+            return $product_id;
+        }
         public function run_link_product_on_save($post_id) {
             if (!TTBM_Global_Function::has_woocommerce()) {
                 return;
@@ -99,12 +144,19 @@ if (!class_exists('TTBM_Hidden_Hotel_Product')) {
                     return;
                 }
                 $event_name = get_the_title($post_id);
-                if ($this->count_hidden_wc_product($post_id) == 0 || empty(TTBM_Global_Function::get_post_info($post_id, 'link_wc_product'))) {
+                $product_id = $this->resolve_linked_product_id($post_id);
+                if ($product_id <= 0) {
                     $this->create_hidden_wc_product($post_id, $event_name);
+                    $product_id = $this->resolve_linked_product_id($post_id);
                 }
-                $product_id = TTBM_Global_Function::get_post_info($post_id, 'link_wc_product', $post_id);
+                // Only ever touch this hotel's own hidden product.
+                if ($product_id <= 0 || 'product' !== get_post_type($product_id)) {
+                    return;
+                }
                 set_post_thumbnail($product_id, get_post_thumbnail_id($post_id));
-                wp_publish_post($product_id);
+                if ('publish' !== get_post_status($product_id)) {
+                    wp_publish_post($product_id);
+                }
                 $product_type = 'yes';
 	            $_tax_status = isset($_POST['_tax_status']) ? sanitize_text_field(wp_unslash($_POST['_tax_status'])) : 'none';
 	            $_tax_class = isset($_POST['_tax_class']) ? sanitize_text_field(wp_unslash($_POST['_tax_class'])) : '';

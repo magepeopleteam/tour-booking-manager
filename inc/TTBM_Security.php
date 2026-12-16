@@ -10,8 +10,14 @@ if (!class_exists('TTBM_Security')) {
 			return array('ttbm_booking', 'ttbm_service_booking', 'ttbm_custom_order', 'ttbm_hotel_booking', 'ttbm_ahistory', 'ttbm_reg_form');
 		}
 
+		/**
+		 * Keys that core's Custom Fields (meta[] on save, the add-meta AJAX) must not write.
+		 * link_wc_product / link_ttbm_id tie a tour or hotel to its hidden WooCommerce
+		 * product, and check_if_run_once records that the product was made; the plugin
+		 * writes all of them itself.
+		 */
 		public static function protected_meta($protected, $meta_key, $meta_type) {
-			if ('post' === $meta_type && in_array($meta_key, array('ttbm_theme_file', 'ttbm_hotel_template'), true)) {
+			if ('post' === $meta_type && in_array($meta_key, array('ttbm_theme_file', 'ttbm_hotel_template', 'link_wc_product', 'link_ttbm_id', 'check_if_run_once'), true)) {
 				return true;
 			}
 			return $protected;

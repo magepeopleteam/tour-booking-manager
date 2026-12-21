@@ -36,7 +36,7 @@
 								<div class="bg_image_area">
 									<div data-bg-image="<?php echo esc_attr( $thumbnail ); ?>"></div>
 									<?php
-										$description = get_post_field( 'post_content', $place_id );
+										$description = TTBM_Security::can_view_post_body( $place_id, 'ttbm_places' ) ? get_post_field( 'post_content', $place_id ) : '';
 										if ( $description ) {
 											?>
 											<span class="circleIcon_xs abTopRight fas fa-question-circle"></span>

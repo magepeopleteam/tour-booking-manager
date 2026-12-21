@@ -25,8 +25,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 					$hotel_rating   = TTBM_Global_Function::get_post_info( $hotel_id, 'ttbm_hotel_rating' );
 					$hotel_location = TTBM_Global_Function::get_post_info( $hotel_id, 'ttbm_hotel_location' );
 					$hotel_distance = TTBM_Global_Function::get_post_info( $hotel_id, 'ttbm_hotel_distance_des' );
-					$hotel_excerpt  = get_post_field( 'post_excerpt', $hotel_id );
-					if ( ! $hotel_excerpt ) {
+					$show_hotel_text = TTBM_Security::can_view_post_body( $hotel_id, 'ttbm_hotel' );
+					$hotel_excerpt   = $show_hotel_text ? get_post_field( 'post_excerpt', $hotel_id ) : '';
+					if ( $show_hotel_text && ! $hotel_excerpt ) {
 						$hotel_excerpt = wp_trim_words( get_post_field( 'post_content', $hotel_id ), 30 );
 					}
 					$hotel_min_price = TTBM_Function::get_hotel_room_min_price( $hotel_id );

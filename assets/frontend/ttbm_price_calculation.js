@@ -224,7 +224,7 @@ function ttbm_multi_attendee_form(parentTr, qty) {
                 for (let i = formLength; i < qty; i++) {
                     appendTarget.append(form_copy).find('.ttbm_attendee_form_item:last-child').slideDown(250).promise().done(function () {
                         let current_item = appendTarget.find('.ttbm_attendee_form_item:last-child');
-                        current_item.find('.form_title_text').html(name);
+                        current_item.find('.form_title_text').text(name || '');
                         current_item.find('.ttbm_attendee_title').html(i + 1);
                         if (target_tr.find('[name="ticket_qroup_qty[]"]').length > 0) {
                             let group_qty = parseInt(target_tr.find('[name="ticket_qroup_qty[]"]').val());

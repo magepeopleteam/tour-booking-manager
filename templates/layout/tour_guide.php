@@ -4,6 +4,10 @@
 	}
 	$ttbm_post_id = $ttbm_post_id ?? get_the_id();
 	$guides = TTBM_Global_Function::get_post_info($ttbm_post_id, 'ttbm_tour_guide', array());
+	// Drafts, trashed guides and IDs of other post types are never shown.
+	$guides = array_values(array_filter((array) $guides, static function ($guide_id) {
+		return TTBM_Security::can_view_post($guide_id, 'ttbm_guide');
+	}));
 	if (sizeof($guides) > 0 && TTBM_Global_Function::get_post_info($ttbm_post_id, 'ttbm_display_tour_guide', 'off') != 'off') {
 		$ttbm_guide_style = TTBM_Global_Function::get_post_info($ttbm_post_id, 'ttbm_guide_style', 'carousel');
 		$ttbm_guide_image_style = TTBM_Global_Function::get_post_info($ttbm_post_id, 'ttbm_guide_image_style', 'squire');
@@ -36,7 +40,8 @@
 									<h5><?php echo esc_html(get_the_title($guide_id)); ?></h5>
 								</div>
 								<?php
-									$des = get_post_field('post_content', $guide_id);
+									// A password-protected guide keeps its name and image; its text stays behind the password.
+									$des = TTBM_Security::can_view_post_body($guide_id, 'ttbm_guide') ? get_post_field('post_content', $guide_id) : '';
 									if ($des) {
 										if ($ttbm_guide_description_style == 'short') {
 											$word_count = str_word_count($des);

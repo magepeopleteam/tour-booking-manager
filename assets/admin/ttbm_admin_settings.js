@@ -310,9 +310,9 @@ function ttbm_load_sortable_datepicker(parent, item) {
                     $newSelect.select2('destroy');
                 }
                 $newSelect.removeClass('add_ttbm_select2').addClass('ttbm_select2');
-                $newSelect.select2({});
+                ttbm_init_select2($newSelect);
             } else {
-                parent.find('.ttbm_item_insert').find('.add_ttbm_select2').select2({});
+                ttbm_init_select2(parent.find('.ttbm_item_insert').find('select.add_ttbm_select2'));
             }
         });
         return false;

@@ -1,7 +1,8 @@
 (function ($) {
 	"use strict";
 
-	function ttbmBuildTopSearchOptionMarkup(option, compact) {
+	// Built from text nodes: a location name or subtitle is never parsed as HTML.
+	function ttbmBuildTopSearchOption(option, compact) {
 		const $option = option.element ? $(option.element) : null;
 		const title = option.text ? $.trim(option.text) : '';
 		let subtitle = '';
@@ -15,16 +16,13 @@
 			}
 		}
 		subtitle = subtitle ? String(subtitle).trim() : '';
-		const compactClass = compact ? ' ttbm-search-opt--compact' : '';
 
-		if (!subtitle) {
-			return '<span class="ttbm-search-opt' + compactClass + '"><span class="ttbm-search-opt__title">' + title + '</span></span>';
+		const $markup = $('<span class="ttbm-search-opt"></span>').toggleClass('ttbm-search-opt--compact', compact);
+		$markup.append($('<span class="ttbm-search-opt__title"></span>').text(title));
+		if (subtitle) {
+			$markup.append($('<span class="ttbm-search-opt__subtitle"></span>').text(subtitle));
 		}
-
-		return '<span class="ttbm-search-opt' + compactClass + '">' +
-			'<span class="ttbm-search-opt__title">' + title + '</span>' +
-			'<span class="ttbm-search-opt__subtitle">' + subtitle + '</span>' +
-			'</span>';
+		return $markup;
 	}
 
 	function ttbmCacheTopSearchOptionSubtitles($select) {
@@ -42,7 +40,7 @@
 			return;
 		}
 
-		const $selects = $('.ttbm-top-search-modern select[name="location_filter"], .ttbm-top-search-modern select[name="activity_filter"], .ttbm-top-search-modern .ttbm-top-search-select');
+		const $selects = $('.ttbm-top-search-modern select[name="location_filter"], .ttbm-top-search-modern select[name="activity_filter"], .ttbm-top-search-modern select.ttbm-top-search-select');
 
 		$selects.each(function () {
 			const $select = $(this);
@@ -58,18 +56,15 @@
 			$select.addClass('ttbm-top-search-select');
 			ttbmCacheTopSearchOptionSubtitles($select);
 
-			$select.select2({
+			ttbm_init_select2($select, {
 				minimumResultsForSearch: 8,
 				width: '100%',
 				dropdownParent: $('body'),
 				templateResult: function (option) {
-					return $(ttbmBuildTopSearchOptionMarkup(option, false));
+					return ttbmBuildTopSearchOption(option, false);
 				},
 				templateSelection: function (option) {
-					return $(ttbmBuildTopSearchOptionMarkup(option, true));
-				},
-				escapeMarkup: function (markup) {
-					return markup;
+					return ttbmBuildTopSearchOption(option, true);
 				}
 			});
 

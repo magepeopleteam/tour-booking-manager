@@ -1788,10 +1788,11 @@
 					update_post_meta($tour_id, 'ttbm_display_hiphop', $hiphop);
 					if ( isset( $_POST['ttbm_place_label'] ) || isset( $_POST['ttbm_city_place_id'] ) ) {
 						$place_labels = isset($_POST['ttbm_place_label']) ? array_map('sanitize_text_field', wp_unslash($_POST['ttbm_place_label'])) : [];
-						$place_ids    = isset($_POST['ttbm_city_place_id']) ? array_map('sanitize_text_field', wp_unslash($_POST['ttbm_city_place_id'])) : [];
+						$place_ids    = isset($_POST['ttbm_city_place_id']) ? array_map('absint', wp_unslash($_POST['ttbm_city_place_id'])) : [];
 						if (sizeof($place_ids) > 0) {
 							foreach ($place_ids as $key => $place_id) {
-								if ($place_id && $place_id > 0) {
+								// Only a place this user may read: an empty label falls back to its title.
+								if ($place_id && TTBM_Security::readable_post_ids($place_id, 'ttbm_places')) {
 									$place_name = $place_labels[$key];
 									$place_info[$key]['ttbm_city_place_id'] = $place_id;
 									$place_info[$key]['ttbm_place_label']   = $place_name ?: get_the_title($place_id);
@@ -1815,7 +1816,7 @@
 				//*********Guide**************//
 				if (get_post_type($tour_id) == TTBM_Function::get_cpt_name()) {
 					$ttbm_display_tour_guide = isset($_POST['ttbm_display_tour_guide']) && sanitize_text_field(wp_unslash($_POST['ttbm_display_tour_guide'])) ? 'on' : 'off';
-					$ttbm_tour_guide = isset($_POST['ttbm_tour_guide']) ? array_map('sanitize_text_field', wp_unslash($_POST['ttbm_tour_guide'])) : [];
+					$ttbm_tour_guide = isset($_POST['ttbm_tour_guide']) ? TTBM_Security::readable_post_ids(wp_unslash($_POST['ttbm_tour_guide']), 'ttbm_guide') : [];
 					$ttbm_guide_style = isset($_POST['ttbm_guide_style']) ? sanitize_text_field(wp_unslash($_POST['ttbm_guide_style'])) : 'carousel';
 					$ttbm_guide_image_style = isset($_POST['ttbm_guide_image_style']) ? sanitize_text_field(wp_unslash($_POST['ttbm_guide_image_style'])) : 'squire';
 					$ttbm_guide_description_style = isset($_POST['ttbm_guide_description_style']) ? sanitize_text_field(wp_unslash($_POST['ttbm_guide_description_style'])) : 'full';

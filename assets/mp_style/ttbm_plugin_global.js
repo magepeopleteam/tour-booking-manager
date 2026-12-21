@@ -510,6 +510,31 @@ function ttbm_loadCartBgImage() {
     });
     return true;
 }
+/**
+ * Start Select2 on the plugin's own <select> elements. Use this, never .select2() directly.
+ *
+ * Select2 lets an element's data-* attributes override the options passed in code, and
+ * it hands dropdownParent to jQuery(), which builds elements from an HTML string. Post
+ * content may carry any class and data-* on a <span> or <div>, so anything that is not a
+ * <select> is skipped and the attributes naming a parent, an adapter or a URL are dropped.
+ */
+function ttbm_init_select2($elements, options = {}) {
+    if (!jQuery.fn.select2) {
+        return;
+    }
+    $elements.filter('select').each(function () {
+        let $select = jQuery(this);
+        if ($select.hasClass('select2-hidden-accessible')) {
+            return;
+        }
+        Array.from(this.attributes).forEach(function (attribute) {
+            if (/^data-(dropdown|ajax|select2)/.test(attribute.name)) {
+                $select.removeAttr(attribute.name);
+            }
+        });
+        $select.removeData('dropdownParent').select2(options);
+    });
+}
 function ttbm_init_dynamic_ui(scope = jQuery(document), options = {}) {
     let $scope = scope && scope.jquery ? scope : jQuery(scope);
     if (!$scope.length) {
@@ -530,14 +555,15 @@ function ttbm_init_dynamic_ui(scope = jQuery(document), options = {}) {
 
     ttbm_load_date_picker($dateScope, { incremental: light });
 
-    if (jQuery.fn.select2) {
-        $scope.find('.ttbm_select2').each(function () {
-            let $select = jQuery(this);
-            if (!$select.hasClass('select2-hidden-accessible')) {
-                $select.select2({});
-            }
+    // The front end calls this with the whole document, so only selects inside the
+    // plugin's own containers count there. Admin screens hold no post content.
+    let $selects = $scope.find('select.ttbm_select2');
+    if (!jQuery('body').hasClass('wp-admin')) {
+        $selects = $selects.filter(function () {
+            return jQuery(this).closest('.ttbm_style').length > 0;
         });
     }
+    ttbm_init_select2($selects);
 
     if (!light) {
         ttbm_loadBgImage($scope);

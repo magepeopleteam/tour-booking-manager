@@ -264,7 +264,7 @@
                 dLoader(parent);
             }, success: function (data) {
                 parent.empty().append(data).promise().done(function () {
-                    parent.find('.ttbm_select2').select2({});
+                    ttbm_init_select2(parent.find('select.ttbm_select2'));
                 });
                 return true;
             }, error: function (response) {
@@ -727,7 +727,7 @@
             },
             success: function (data) {
                 parent.empty().append(data).promise().done(function () {
-                    parent.find('.ttbm_select2').select2({});
+                    ttbm_init_select2(parent.find('select.ttbm_select2'));
                     // Restore checked state from hidden field
                     var checked = $('#ttbm_checked_activities_holder').val().split(',');
                     parent.find('input[name="ttbm_tour_activities[]"]').each(function () {
@@ -772,7 +772,7 @@
             $select.select2('destroy');
         }
         $select.removeClass('add_ttbm_select2').addClass('ttbm_select2');
-        $select.select2({});
+        ttbm_init_select2($select);
     }
     function ttbm_refresh_place_dropdowns(selectedPlaceId, placeName) {
         let $area = $('.ttbm_settings_place_you_see .ttbm_place_you_see_table');

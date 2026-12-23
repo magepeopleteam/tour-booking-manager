@@ -1429,9 +1429,16 @@ JS;
 				unset($fields['billing']);
 				return $fields;
 			}
+			// TTBM_Woocommerce::add_cart_item_data() stamps ttbm_id on every
+			// product added to the cart (EventPress tickets and plain products
+			// too), so a non-empty ttbm_id does not make a line a booking. Check
+			// the post type like the other cart consumers do, or turning
+			// "Show Billing Info" off strips billing from the whole store.
 			private function cart_has_ttbm_item() {
+				$booking_types = array(TTBM_Function::get_cpt_name(), 'ttbm_hotel');
 				foreach (WC()->cart->get_cart() as $cart_item) {
-					if (!empty($cart_item['ttbm_id'])) {
+					$ttbm_id = absint(TTBM_Function::post_id_multi_language($cart_item['ttbm_id'] ?? 0));
+					if ($ttbm_id && in_array(get_post_type($ttbm_id), $booking_types, true)) {
 						return true;
 					}
 				}

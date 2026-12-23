@@ -185,11 +185,11 @@ if (!defined('ABSPATH')) {
 								<tr class="ttbm_hidden_inputs">
 									<td colspan="<?php echo $hide_availability_column === 'on' ? '4' : '5'; ?>">
 										<?php do_action('ttbm_input_data',$ticket_name,$tour_id); ?>
-										<input type="hidden" name='tour_id[<?php echo $index; ?>]' value='<?php echo esc_html($tour_id); ?>'>
-										<input type="hidden" name='ticket_name[<?php echo $index; ?>]' value='<?php echo esc_html($ticket_name); ?>'>
-										<input type="hidden" name='ticket_max_qty[<?php echo $index; ?>]' value='<?php echo esc_html($max_qty); ?>'>
-										<input type="hidden" name='ticket_available_qty[<?php echo $index; ?>]' value='<?php echo esc_html($available); ?>'>
-										<input type="hidden" name='ticket_capacity[<?php echo $index; ?>]' value='<?php echo esc_html($total_capacity); ?>'>
+										<input type="hidden" name='tour_id[<?php echo esc_attr( $index ); ?>]' value='<?php echo esc_html($tour_id); ?>'>
+										<input type="hidden" name='ticket_name[<?php echo esc_attr( $index ); ?>]' value='<?php echo esc_html($ticket_name); ?>'>
+										<input type="hidden" name='ticket_max_qty[<?php echo esc_attr( $index ); ?>]' value='<?php echo esc_html($max_qty); ?>'>
+										<input type="hidden" name='ticket_available_qty[<?php echo esc_attr( $index ); ?>]' value='<?php echo esc_html($available); ?>'>
+										<input type="hidden" name='ticket_capacity[<?php echo esc_attr( $index ); ?>]' value='<?php echo esc_html($total_capacity); ?>'>
 									</td>
 								</tr>
 								<tr class="ttbm_attendee_form_row">

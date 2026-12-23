@@ -17,7 +17,7 @@ if (!class_exists('TTBM_Security')) {
 		 * writes all of them itself.
 		 */
 		public static function protected_meta($protected, $meta_key, $meta_type) {
-			if ('post' === $meta_type && in_array($meta_key, array('ttbm_theme_file', 'ttbm_hotel_template', 'link_wc_product', 'link_ttbm_id', 'check_if_run_once'), true)) {
+			if ('post' === $meta_type && in_array($meta_key, array('ttbm_theme_file', 'ttbm_hotel_template', 'link_wc_product', 'link_ttbm_id', 'check_if_run_once', 'ttbm_ticket_type'), true)) {
 				return true;
 			}
 			return $protected;
@@ -62,6 +62,34 @@ if (!class_exists('TTBM_Security')) {
 		 */
 		public static function can_view_post_body($post_id, $post_type): bool {
 			return self::can_view_post($post_id, $post_type) && !post_password_required(absint($post_id));
+		}
+
+		/**
+		 * HTML allowed in text written in the tour and hotel editors (FAQ answers,
+		 * itinerary days): the post allow-list without class and data-* attributes.
+		 * The admin scripts act on elements by class and read data-* values (for
+		 * example .dependency-field and its data-depends JSON), so this text must
+		 * not be able to carry them onto the edit screen of the user who reviews it.
+		 */
+		public static function content_allowed_html(): array {
+			$allowed = wp_kses_allowed_html('post');
+			foreach ($allowed as $tag => $attributes) {
+				if (!is_array($attributes)) {
+					continue;
+				}
+				foreach (array_keys($attributes) as $attribute) {
+					if ('class' === $attribute || 0 === strpos($attribute, 'data-')) {
+						unset($attributes[$attribute]);
+					}
+				}
+				$allowed[$tag] = $attributes;
+			}
+			return $allowed;
+		}
+
+		/** Filter editor text on save and on output (text stored by older versions is filtered when printed). */
+		public static function kses_content($content): string {
+			return wp_kses(is_scalar($content) ? (string) $content : '', self::content_allowed_html());
 		}
 
 		/** Submitted IDs reduced to posts of that type which the current user may read. */

@@ -168,7 +168,7 @@
                                 </div>
                             </div>
                             <div class="faq-content" data-collapse="#faq-content-<?php echo esc_attr($key); ?>">
-								<?php echo wp_kses_post($value['ttbm_faq_content']); ?>
+								<?php echo TTBM_Security::kses_content($value['ttbm_faq_content']); ?>
                             </div>
                         </div>
 					<?php
@@ -184,8 +184,7 @@
 					wp_send_json_error('Permission denied!', 403);
 				}
 				$ttbm_faq_title = isset($_POST['ttbm_faq_title']) ? sanitize_text_field(wp_unslash($_POST['ttbm_faq_title'])) : '';
-				$allowed_tags = wp_kses_allowed_html('post');
-				$ttbm_faq_content = isset($_POST['ttbm_faq_content']) ? wp_kses(wp_unslash($_POST['ttbm_faq_content']), $allowed_tags) : '';
+				$ttbm_faq_content = isset($_POST['ttbm_faq_content']) ? TTBM_Security::kses_content(wp_unslash($_POST['ttbm_faq_content'])) : '';
 				$ttbm_faq = get_post_meta($post_id, 'mep_event_faq', true);
 				$ttbm_faq = !empty($ttbm_faq) ? $ttbm_faq : [];
 				$new_data = ['ttbm_faq_title' => $ttbm_faq_title, 'ttbm_faq_content' => $ttbm_faq_content];
@@ -215,8 +214,7 @@
 				}
 				update_post_meta($post_id, 'ttbm_faq_active', 'on');
 				$ttbm_faq_title = isset($_POST['ttbm_faq_title']) ? sanitize_text_field(wp_unslash($_POST['ttbm_faq_title'])) : '';
-				$allowed_tags = wp_kses_allowed_html('post');
-				$ttbm_faq_content = isset($_POST['ttbm_faq_content']) ? wp_kses(wp_unslash($_POST['ttbm_faq_content']), $allowed_tags) : '';
+				$ttbm_faq_content = isset($_POST['ttbm_faq_content']) ? TTBM_Security::kses_content(wp_unslash($_POST['ttbm_faq_content'])) : '';
 				$ttbm_faq = get_post_meta($post_id, 'mep_event_faq', true);
 				$ttbm_faq = !empty($ttbm_faq) ? $ttbm_faq : [];
 				$new_data = ['ttbm_faq_title' => $ttbm_faq_title, 'ttbm_faq_content' => $ttbm_faq_content];

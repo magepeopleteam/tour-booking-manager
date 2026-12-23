@@ -188,6 +188,19 @@
 				if (!is_array($array)) {
 					return sanitize_text_field($array);
 				}
+				foreach (array_keys($array) as $key) {
+					// Keys of stored arrays are row indexes and field names, never markup.
+					// Decoded JSON can carry any key, and templates print keys into
+					// attributes, so drop tags and quote characters from such keys.
+					if (is_string($key) && preg_match('/[<>]/', $key)) {
+						$clean_key = str_replace(array('<', '>', '"', "'"), '', wp_strip_all_tags($key));
+						$value = $array[$key];
+						unset($array[$key]);
+						if (!array_key_exists($clean_key, $array)) {
+							$array[$clean_key] = $value;
+						}
+					}
+				}
 				foreach ($array as $key => $value) {
 					if (is_array($value)) {
 						$array[$key] = self::data_sanitize($value);
@@ -1083,6 +1096,19 @@
 				}
 				if (!is_array($array)) {
 					return sanitize_text_field($array);
+				}
+				foreach (array_keys($array) as $key) {
+					// Keys of stored arrays are row indexes and field names, never markup.
+					// Decoded JSON can carry any key, and templates print keys into
+					// attributes, so drop tags and quote characters from such keys.
+					if (is_string($key) && preg_match('/[<>]/', $key)) {
+						$clean_key = str_replace(array('<', '>', '"', "'"), '', wp_strip_all_tags($key));
+						$value = $array[$key];
+						unset($array[$key]);
+						if (!array_key_exists($clean_key, $array)) {
+							$array[$clean_key] = $value;
+						}
+					}
 				}
 				foreach ($array as $key => $value) {
 					if (is_array($value)) {

@@ -3,7 +3,9 @@
 jQuery(document).ready(function($) {
 
 
-    $(".dependency-field").formFieldDependency({});
+    // Only the plugin's own settings rows: never markup saved inside a tour's
+    // or hotel's text (FAQ answers, itinerary days) shown on the edit screen.
+    $(".dependency-field").not(".faq-content *, .daywise-content *, .ttbm_faq_content *, .ttbm_wp_editor *").formFieldDependency({});
     $(".sortable" ).sortable({ handle: ".sort" });
     $('.colorpicker').wpColorPicker();
 

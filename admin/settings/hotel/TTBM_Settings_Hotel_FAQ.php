@@ -125,7 +125,7 @@
                                 </label>
                             </div>
                             <div class="faq-content mB" data-collapse="#faq-content-<?php echo esc_attr($key); ?>">
-								<?php echo wp_kses_post($value['content']); ?>
+								<?php echo TTBM_Security::kses_content($value['content']); ?>
                             </div>
                         </div>
 					<?php
@@ -142,7 +142,7 @@
 					wp_send_json_error('Permission denied!', 403);
 				}
 				$ttbm_hotel_faq_title = isset($_POST['ttbm_hotel_faq_title']) ? sanitize_text_field(wp_unslash($_POST['ttbm_hotel_faq_title'])) : '';
-				$ttbm_hotel_faq_content = isset($_POST['ttbm_hotel_faq_content']) ? wp_kses_post(wp_unslash($_POST['ttbm_hotel_faq_content'])) : '';
+				$ttbm_hotel_faq_content = isset($_POST['ttbm_hotel_faq_content']) ? TTBM_Security::kses_content(wp_unslash($_POST['ttbm_hotel_faq_content'])) : '';
 				$ttbm_faq = get_post_meta($post_id, 'ttbm_hotel_faq', true);
 				$ttbm_faq = !empty($ttbm_faq) ? $ttbm_faq : [];
 				$new_data = ['title' => $ttbm_hotel_faq_title, 'content' => $ttbm_hotel_faq_content];
@@ -174,7 +174,7 @@
 				}
 				update_post_meta($post_id, 'ttbm_hotel_faq_status', 'on');
 				$ttbm_hotel_faq_title = isset($_POST['ttbm_hotel_faq_title']) ? sanitize_text_field(wp_unslash($_POST['ttbm_hotel_faq_title'])) : '';
-				$ttbm_hotel_faq_content = isset($_POST['ttbm_hotel_faq_content']) ? wp_kses_post(wp_unslash($_POST['ttbm_hotel_faq_content'])) : '';
+				$ttbm_hotel_faq_content = isset($_POST['ttbm_hotel_faq_content']) ? TTBM_Security::kses_content(wp_unslash($_POST['ttbm_hotel_faq_content'])) : '';
 				$ttbm_faq = get_post_meta($post_id, 'ttbm_hotel_faq', true);
 				$ttbm_faq = !empty($ttbm_faq) ? $ttbm_faq : [];
 				$new_data = ['title' => $ttbm_hotel_faq_title, 'content' => $ttbm_hotel_faq_content];
@@ -300,7 +300,7 @@
 												<?php echo esc_html( $faq_title ); ?>
 											</div>
 											<div class="faq-anwser">
-												<?php echo wp_kses_post( $faq_content ); ?>
+												<?php echo TTBM_Security::kses_content( $faq_content ); ?>
 											</div>
 										</div>
 									</div>

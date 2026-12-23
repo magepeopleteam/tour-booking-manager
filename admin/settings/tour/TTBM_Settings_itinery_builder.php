@@ -213,7 +213,7 @@
                                 </div>
                             </div>
                             <div class="daywise-content mB" data-collapse="#daywise-content-<?php echo esc_attr($key); ?>">
-								<?php echo wp_kses_post($value['ttbm_day_content']); ?>
+								<?php echo TTBM_Security::kses_content($value['ttbm_day_content']); ?>
                             </div>
                         </div>
 					<?php
@@ -230,8 +230,7 @@
 				}
 				$ttbm_day_title = isset($_POST['ttbm_day_title']) ? sanitize_text_field(wp_unslash($_POST['ttbm_day_title'])) : '';
 				$ttbm_day_time = isset($_POST['ttbm_day_time']) ? sanitize_text_field(wp_unslash($_POST['ttbm_day_time'])) : '';
-				$allowed_tags = wp_kses_allowed_html('post');
-				$ttbm_day_content = isset($_POST['ttbm_day_content']) ? wp_kses(wp_unslash($_POST['ttbm_day_content']), $allowed_tags) : '';
+				$ttbm_day_content = isset($_POST['ttbm_day_content']) ? TTBM_Security::kses_content(wp_unslash($_POST['ttbm_day_content'])) : '';
 				$ttbm_daywise = get_post_meta($post_id, 'ttbm_daywise_details', true);
 				$ttbm_daywise = !empty($ttbm_daywise) ? $ttbm_daywise : [];
 				$new_data = ['ttbm_day_title' => $ttbm_day_title, 'ttbm_day_time' => $ttbm_day_time, 'ttbm_day_content' => $ttbm_day_content];
@@ -261,8 +260,7 @@
 				}
 				$ttbm_day_title = isset($_POST['ttbm_day_title']) ? sanitize_text_field(wp_unslash($_POST['ttbm_day_title'])) : '';
 				$ttbm_day_time = isset($_POST['ttbm_day_time']) ? sanitize_text_field(wp_unslash($_POST['ttbm_day_time'])) : '';
-				$allowed_tags = wp_kses_allowed_html('post');
-				$ttbm_day_content = isset($_POST['ttbm_day_content']) ? wp_kses(wp_unslash($_POST['ttbm_day_content']), $allowed_tags) : '';
+				$ttbm_day_content = isset($_POST['ttbm_day_content']) ? TTBM_Security::kses_content(wp_unslash($_POST['ttbm_day_content'])) : '';
 				$ttbm_daywise = get_post_meta($post_id, 'ttbm_daywise_details', true);
 				$ttbm_daywise = !empty($ttbm_daywise) ? $ttbm_daywise : [];
 				$new_data = ['ttbm_day_title' => $ttbm_day_title, 'ttbm_day_time' => $ttbm_day_time, 'ttbm_day_content' => $ttbm_day_content];

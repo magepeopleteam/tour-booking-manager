@@ -1677,6 +1677,13 @@ button.button.ttbm-pm-configure-btn {
 .ttbm-pay-main .ttbm-pay-book-status .ttbm-pay-checkbox { position: relative; height: 40px; padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; font-size: 13.5px; font-weight: 700; color: #334155; cursor: pointer; }
 .ttbm-pay-main .ttbm-pay-book-status .ttbm-pay-checkbox input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .ttbm-pay-main .ttbm-pay-book-status .ttbm-pay-checkbox:has(input:checked) { border-color: var(--pay-accent); background: color-mix(in srgb, var(--pay-accent) 10%, #fff); color: var(--pay-accent); }
+/* Plain checkboxes ("Show Billing Info"). The global .ttbm_style input rule
+   paints every input white with an 8px radius, which hid WordPress 7's white
+   tick: checked and unchecked looked the same empty circle. */
+.ttbm-pay-main .ttbm-pay-checkbox input[type="checkbox"]:not(.ttbm-pay-book-status-input) { flex: 0 0 auto; width: 16px; min-width: 16px; height: 16px; margin: 0; padding: 0; border: 1px solid #94a3b8; border-radius: 4px; background-color: #fff; }
+.ttbm-pay-main .ttbm-pay-checkbox input[type="checkbox"]:not(.ttbm-pay-book-status-input):checked { border-color: var(--pay-accent); background-color: var(--pay-accent); }
+.ttbm-pay-main .ttbm-pay-checkbox input[type="checkbox"]:not(.ttbm-pay-book-status-input):checked::before { content: ""; float: none; display: block; box-sizing: border-box; width: 5px; height: 9px; margin: 2px auto 0; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ttbm-pay-main .ttbm-pay-checkbox input[type="checkbox"]:not(.ttbm-pay-book-status-input):focus-visible { outline: 2px solid var(--pay-accent); outline-offset: 2px; }
 .ttbm-pay-main .ttbm-pay-book-status .ttbm-pay-checkbox:has(input:focus-visible) { outline: 2px solid var(--pay-accent); outline-offset: 2px; }
 .ttbm-pay-main .ttbm-pay-misc-save-btn.button-primary { background: var(--pay-accent); border-color: var(--pay-accent); border-radius: 10px; }
 

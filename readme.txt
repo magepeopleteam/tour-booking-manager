@@ -5,7 +5,7 @@ Tags: tour booking, travel agency, travel booking, tour operator, hotel booking
 Requires at least: 4.4.0
 Tested up to: 7.0
 Requires PHP: 7.0
-Stable tag: 2.3.20
+Stable tag: 2.3.25
 License: GPL v2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -231,6 +231,21 @@ Use the [WordPress.org support forum](https://wordpress.org/support/plugin/tour-
 
 
 == Changelog ==
+= 2.3.25 – 29 December 2026 =
+* Security: Improved security hardening.
+* New: Let site admins hide date cards.
+* Improvement: Accept a booking departure only in its exact form.
+* Improvement: Show a departure's overridden seat count in the time list.
+* Improvement: Ttbm: Stop data-* attributes in post content from running script.
+* Improvement: Filter tour and hotel editor text and harden the admin field-dependency script.
+* Fix: Enforce schedule rules and release inventory on cancel/trash.
+* Fix: Restrict tour queries to publish status in admin-ajax context.
+* Fix: Enforce shared ticket pool on the Smart theme ticket cards.
+* Fix: Hotel save only syncs the hotel's own hidden product.
+* Fix: Keep protected guide text private and harden select fields.
+* Fix: Keep billing fields on carts without a tour.
+* Fix: Show order item details as plain text.
+
 = 2.3.20 – 8 December 2026 =
 * Security Optimized
 

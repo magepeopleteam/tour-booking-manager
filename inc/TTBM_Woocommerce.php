@@ -20,6 +20,8 @@
 				add_action('woocommerce_after_checkout_validation', array($this, 'after_checkout_validation'));
 				add_action('woocommerce_check_cart_items', array($this, 'validate_cart_inventory'));
 				add_action('woocommerce_checkout_create_order_line_item', array($this, 'checkout_create_order_line_item'), 90, 4);
+				add_filter('woocommerce_order_item_display_meta_key', array($this, 'order_item_display_meta_key'), 10, 3);
+				add_filter('woocommerce_order_item_display_meta_value', array($this, 'order_item_display_meta_value'), 10, 3);
 				add_action('woocommerce_checkout_order_processed', array($this, 'woocommerce_before_thankyou'), 90);
 				add_action('woocommerce_store_api_checkout_order_processed', array($this, 'woocommerce_before_thankyou'), 90);
 				add_filter('woocommerce_order_status_changed', array($this, 'order_status_changed'), 10, 4);
@@ -372,6 +374,31 @@
 					wc_add_notice($error->get_error_message(), 'error');
 				}
 			}
+			/** Show visitor text stored on older tour and hotel orders as text, not markup. */
+			public function order_item_display_meta_value($display, $meta = null, $item = null) {
+				return self::stored_text_as_text($display, is_object($meta) ? $meta->value : null, $item);
+			}
+			/** Same as order_item_display_meta_value(), for the label. */
+			public function order_item_display_meta_key($display, $meta = null, $item = null) {
+				return self::stored_text_as_text($display, is_object($meta) ? $meta->key : null, $item);
+			}
+			/**
+			 * Orders placed before this text was stored escaped still hold it as typed.
+			 * The display value has already been through wp_kses_post(), which made
+			 * elements of any "<" + whitespace, so it is rebuilt from the stored text.
+			 */
+			private static function stored_text_as_text($display, $raw, $item) {
+				if (!is_string($raw) || !preg_match('/<[\s\x00-\x1F]/', $raw)) {
+					return $display;
+				}
+				if (!($item instanceof WC_Order_Item_Product)) {
+					return $display;
+				}
+				if (!$item->get_meta('_ttbm_id', true) && !$item->get_meta('Customer Name', true) && !$item->get_meta('_ttbm_hotel_booking_data', true)) {
+					return $display;
+				}
+				return wp_kses_post(preg_replace('/<(?=[\s\x00-\x1F])/', '&lt;', $raw));
+			}
 			public function checkout_create_order_line_item($item, $cart_item_key, $values) {
 				$ttbm_id = array_key_exists('ttbm_id', $values) ? $values['ttbm_id'] : 0;
 				$ttbm_id = TTBM_Function::post_id_multi_language($ttbm_id);
@@ -398,7 +425,7 @@
 						$item->add_meta_data($end_date_text, $formatted_end_date);
 					}
 					if (!empty($location) && TTBM_Global_Function::get_post_info($ttbm_id, 'ttbm_display_location', 'on') != 'off') {
-						$item->add_meta_data($location_text, $location);
+						$item->add_meta_data($location_text, TTBM_Security::order_item_text($location));
 					}
 					if (is_array($ticket_type) && ! empty($ticket_type)) {
 						if (is_array($hotel_info) && ! empty($hotel_info)) {
@@ -409,9 +436,9 @@
 						}
 						foreach ($ticket_type as $ticket) {
 							if (is_array($hotel_info) && ! empty($hotel_info)) {
-								$item->add_meta_data(esc_html__('Room Name', 'tour-booking-manager'), $ticket['ticket_name']);
+								$item->add_meta_data(esc_html__('Room Name', 'tour-booking-manager'), TTBM_Security::order_item_text($ticket['ticket_name']));
 							} else {
-								$item->add_meta_data(TTBM_Function::ticket_name_text(), $ticket['ticket_name']);
+								$item->add_meta_data(TTBM_Function::ticket_name_text(), TTBM_Security::order_item_text($ticket['ticket_name']));
 							}
 							$item->add_meta_data(TTBM_Function::ticket_qty_text(), $ticket['ticket_qty']);
 							if (is_array($hotel_info) && ! empty($hotel_info)) {
@@ -422,7 +449,7 @@
 						}
 						if (sizeof($extra_service) > 0) {
 							foreach ($extra_service as $service) {
-								$item->add_meta_data(TTBM_Function::service_name_text(), $service['service_name']);
+								$item->add_meta_data(TTBM_Function::service_name_text(), TTBM_Security::order_item_text($service['service_name']));
 								$item->add_meta_data(TTBM_Function::service_qty_text(), $service['service_qty']);
 								$item->add_meta_data(TTBM_Function::service_price_text(), ' ( ' . wp_kses_post(TTBM_Global_Function::wc_price($ttbm_id, $service['service_price'])) . ' x ' . esc_html($service['service_qty']) . ') = ' . wp_kses_post(TTBM_Global_Function::wc_price($ttbm_id, ($service['service_price'] * $service['service_qty']))));
 							}

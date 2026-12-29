@@ -485,7 +485,7 @@
 					}
 					$customer_name = trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name());
 					if (!empty($customer_name)) {
-						$item->add_meta_data('Customer Name', $customer_name, true);
+						$item->add_meta_data('Customer Name', TTBM_Security::order_item_text($customer_name), true);
 					}
 				}
 				if (isset($values['ttbm_hotel_booking'])) {
@@ -561,6 +561,7 @@
 					$total = $room_price * $qty * $days;
 					// Format room name: insert space before capital letters except first
 					$formattedRoomName = isset($info['name']) ? $info['name'] : preg_replace('/(?<!^)([A-Z])/', ' $1', $roomName);
+					$formattedRoomName = TTBM_Security::order_item_text($formattedRoomName);
 					// Build the output
 					$room_output .= " <div class='ttbm_hotel_room'>";
 					$room_output .= " <div class='ttbm_hotel_room_name'> Room Name: {$formattedRoomName}</div> ";

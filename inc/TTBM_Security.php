@@ -92,6 +92,19 @@ if (!class_exists('TTBM_Security')) {
 			return wp_kses(is_scalar($content) ? (string) $content : '', self::content_allowed_html());
 		}
 
+		/**
+		 * Escape plain text that is stored as a visible order item detail.
+		 *
+		 * WooCommerce prints these details through rawurldecode() and wp_kses_post().
+		 * sanitize_text_field() keeps a "<" followed by whitespace, and wp_kses_post()
+		 * turns that back into a real element, so the text has to be stored escaped.
+		 * Percent sequences are encoded too, or "%3C" would become "<" on display.
+		 */
+		public static function order_item_text($text): string {
+			$text = esc_html(is_scalar($text) ? (string) $text : '');
+			return (string) preg_replace('/%(?=[0-9A-Fa-f]{2})/', '&#37;', $text);
+		}
+
 		/** Submitted IDs reduced to posts of that type which the current user may read. */
 		public static function readable_post_ids($ids, $post_type): array {
 			$ids = array_unique(array_filter(array_map('absint', array_filter((array) $ids, 'is_scalar'))));
